@@ -1,9 +1,9 @@
 // AI běží jen u hostitele. Stavy: 0 bloumá, 1 zpozorněl, 2 loví, 3 utíká, 4 zmrazený.
-import { C, SOLID, ROOM, CORR, ELEV, los, route, cellOf, rayDist } from './level.js';
+import { C, SOLID, ROOM, CORR, ELEV, los, route, cellOf, dollSeen, glimpse } from './level.js';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rnd = a => a[Math.random() * a.length | 0];
 export const INFO = {
   listener: { n: 'Naslouchač', s: 'Slepý. Slyší kroky, dveře i sklo.', d: 'Nevidí tě ani ve světle, ale slyší každý krok i tvůj hlas. Plíž se (C) a odlákej ho hozenou lahví (Q).' },
-  doll: { n: 'Sestra Porcelán', s: 'Hýbe se, jen když se nikdo nedívá.', d: 'Osvětlená a pozorovaná je jen socha. Ve tmě nebo za zády se přibližuje. Ve dvou ji může jeden hlídat.' },
+  doll: { n: 'Sestra Porcelán', s: 'Hýbe se, jen když se nikdo nedívá.', d: 'Dokud vidíš aspoň kousek z ní, ani se nehne. Přibližuje se za zády, za rohem a v úplné tmě. Zavřené dveře ji na chvíli zdrží.' },
   crawler: { n: 'Plazivec', s: 'Loví ve tmě ze stropu. Světlo ho pálí.', d: 'Drží se na stropě a čeká, až zhasneš nebo odvrátíš baterku. Zaostřený kužel (pravé tlačítko) ho zažene.' },
   moth: { n: 'Můra', s: 'Přitahuje ji světlo. Projde zdí.', d: 'Letí za rozsvícenou baterkou a zhasíná lampy. Zhasni (F) a počkej, nebo ji odlákej světlicí (G).' },
   orderly: { n: 'Sanitář', s: 'Hlídkuje s lucernou. Vidí tě.', d: 'Obchází oddělení s lucernou. Se zapnutou baterkou tě vidí zdaleka. Schovej se do skříně, ale ne před jeho očima.' } };
@@ -17,21 +17,25 @@ export class Director {
   farFrom(p, min) { const c = this.open.filter(o => D(o, p) > min); return rnd(c.length ? c : this.open); }
   face(m, x, z, dt, s = 7) { let a = Math.atan2(x - m.x, z - m.z) - m.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); m.yaw += a * Math.min(1, dt * s); }
   // chůze po cestě; vrací true v cíli
-  go(m, g, sp, dt) {
+  walk(m, g, sp, dt) {
     const L = this.L; if (!g) return true; m.rp -= dt; const k = cellOf(L, g.x, g.z); if (!m.path || (k !== m.pk && m.rp < 0) || m.rp < -3) { const p = route(L, m.x, m.z, g.x, g.z); m.path = p; m.pi = 1; m.pk = k; m.rp = .35; if (!p) return true; }
     let left = sp * this.k * dt; while (left > 0) {
-      let tx, tz; if (m.pi >= m.path.length) { if (L.blocked[k] || k !== m.pk) return true; tx = g.x; tz = g.z; } else { const c = m.path[m.pi]; tx = (c % L.N + .5) * C; tz = ((c / L.N | 0) + .5) * C; const d = L.doorAt[c]; if (d >= 0 && !L.doors[d].open) { if (m.type === 'crawler' && m.st < 2) { m.path = null; return true; } m.dw = (m.dw || 0) + dt; if (Math.hypot(tx - m.x, tz - m.z) < 1.5) { if (m.dw < (m.st === 2 ? .25 : .7)) return false; this.api.door(d, 1, m.st === 2); m.dw = 0; } } }
+      let tx, tz; if (m.pi >= m.path.length) { if (L.blocked[k] || k !== m.pk) return true; tx = g.x; tz = g.z; } else { const c = m.path[m.pi]; tx = (c % L.N + .5) * C; tz = ((c / L.N | 0) + .5) * C; const d = L.doorAt[c]; if (d >= 0 && !L.doors[d].open) { if (m.type === 'crawler' && m.st < 2) { m.path = null; return true; } if (m.type === 'doll') { const near = Math.hypot(tx - m.x, tz - m.z) < 1.5; this.dollDoor(m, d, near, dt); if (near) return false; } else m.dw = (m.dw || 0) + dt; if (m.type !== 'doll' && Math.hypot(tx - m.x, tz - m.z) < 1.5) { if (m.dw < (m.st === 2 ? .25 : .7)) return false; this.api.door(d, 1, m.st === 2); m.dw = 0; } } }
       const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); if (d < .05) { if (m.pi >= m.path.length) return true; m.pi++; continue; } const s = Math.min(left, d); m.x += dx / d * s; m.z += dz / d * s; left -= s; this.face(m, tx + dx, tz + dz, dt, 9);
     } return false;
   }
   hit(m, p) { this.api.hit(p, m); m.cool = 7; m.st = 3; m.agg = 0; m.last = null; m.path = null; m.goal = this.farFrom(p, 16); }
   retreat(m, sp, dt) { if (this.go(m, m.goal, sp, dt) || m.cool <= 0) { m.st = 0; m.goal = null; m.wait = 2; } }
-  sees(p, m) { // dívá se hráč na příšeru a je na ni vidět?
-    const d = D(p, m); if (d > 26) return false; const vx = -Math.sin(p.yaw), vz = -Math.cos(p.yaw), c = ((m.x - p.x) * vx + (m.z - p.z) * vz) / (d || 1); if (c < .58 && d > .5) return false; if (!los(this.L, p.x, p.z, m.x, m.z)) return false; return d < 2 || (p.fl && c > .8 && d < 17) || this.api.lit(m.x, m.z); }
+// zahlédl by někdo Porcelán na tomhle místě?
+  watched(x, z, r, yaw) { const ps = this.ps || []; return ps.some(p => dollSeen(this.L, p, ps, this.api.glow, x, z, r, yaw)); }
+  // Porcelán nikdy nevkročí tam, kam někdo vidí – počká za rohem
+  go(m, g, sp, dt) { if (m.type !== 'doll') return this.walk(m, g, sp, dt); const { x, z, yaw, path, pi } = m, e = this.walk(m, g, sp, dt); if ((m.x !== x || m.z !== z) && this.watched(m.x, m.z, .75, m.yaw)) { m.x = x; m.z = z; m.yaw = yaw; if (m.path === path) m.pi = pi; return false; } return e; }
+  // dveře otevírá pomalu a jen když se na ně nikdo nedívá
+  dollDoor(m, d, near, dt) { const D = this.L.doors[d]; if (m.dd !== d || !near || (this.ps || []).some(p => p.st !== 'dead' && glimpse(this.L, p, D.wx, D.wz, .5))) { m.dd = d; m.dw = 0; return; } if (!m.dw) this.api.ev('door', m); m.dw += dt; if (m.dw > 4) { this.api.door(d, 1, false); m.dw = 0; } }
   update(dt, players, flares) {
-    this.time += dt; const L = this.L, act = players.filter(p => p.st === 'ok'), vis = act.filter(p => p.hid < 0); for (const p of vis) if (p.n > .5) this.noise(p.x, p.z, p.n); for (const p of act) if (p.hid >= 0 && p.n > .5) this.noise(p.x, p.z, p.n);
+    this.time += dt; this.ps = players; const L = this.L, act = players.filter(p => p.st === 'ok'), vis = act.filter(p => p.hid < 0); for (const p of vis) if (p.n > .5) this.noise(p.x, p.z, p.n); for (const p of act) if (p.hid >= 0 && p.n > .5) this.noise(p.x, p.z, p.n);
     const grace = this.time < 14 && !this.alarm;
-    for (const m of this.ms) { m.cool -= dt; m.t += dt; if (m.stun > 0) { m.stun -= dt; continue; } if (grace) continue; if (m.st === 3) { this.retreat(m, m.type === 'moth' ? 3 : 4.6, dt); continue; } if (this.alarm && !m.al) { m.al = 1; m.goal = { x: L.elev.x + (Math.random() - .5) * 2, z: L.elev.z + C * 2 }; m.path = null; } this[m.type](m, dt, vis, flares, act); }
+    for (const m of this.ms) { m.cool -= dt; m.t += dt; if (m.stun > 0) { m.stun -= dt; continue; } if (grace) continue; if (m.type === 'doll' && (m.sn = this.watched(m.x, m.z, .42, m.yaw)) && m.st === 3) { if (m.cool <= 0) { m.st = 0; m.goal = null; } continue; } if (m.st === 3) { this.retreat(m, m.type === 'moth' ? 3 : 4.6, dt); continue; } if (this.alarm && !m.al) { m.al = 1; m.goal = { x: L.elev.x + (Math.random() - .5) * 2, z: L.elev.z + C * 2 }; m.path = null; } this[m.type](m, dt, vis, flares, act); }
     // ať se nekryjí na jednom místě
     this.noises.length = 0;
   }
@@ -47,9 +51,9 @@ export class Director {
     const [p, d] = this.near(m, vis); if (p && m.cool < 0 && d < (m.st === 2 ? 1.25 : .85) && los(L_(this), m.x, m.z, p.x, p.z)) this.hit(m, p);
   }
   doll(m, dt, vis, _, act) {
-    const seen = act.some(p => this.sees(p, m)), [p, d] = this.near(m, vis); if (!m.wake) { if (seen && d < 15) { m.wake = 1; m.agg = 0; this.api.ev('doll', m); } else if (!seen) this.wander(m, .9, dt, p && Math.random() < .5 ? p : null, 8); return; }
+    const seen = m.sn, [p, d] = this.near(m, vis); if (!m.wake) { if (seen && d < 15) { m.wake = 1; m.agg = 0; this.api.ev('doll', m); } else if (!seen) this.wander(m, .9, dt, p && Math.random() < .5 ? p : null, 8); return; }
     if (seen) { m.st = 4; m.held = (m.held || 0) + dt; return; } if (!p) { m.st = 0; return; } m.st = 2; m.agg += dt; if (m.agg > 38) { m.wake = 0; m.st = 3; m.cool = 14; m.goal = this.farFrom(p, 18); m.path = null; return; }
-    if (d < 1.15 && m.cool < 0 && los(L_(this), m.x, m.z, p.x, p.z)) { this.hit(m, p); m.wake = 0; return; } if (d > .95) this.go(m, p, d > 9 ? 3.1 : 3.7, dt); this.face(m, p.x, p.z, dt, 20);
+    if (d < 1.15 && m.cool < 0 && los(L_(this), m.x, m.z, p.x, p.z)) { this.hit(m, p); m.wake = 0; return; } if (d > .95) this.go(m, p, d > 9 ? 3.1 : 3.7, dt); const y = m.yaw; this.face(m, p.x, p.z, dt, 20); if (this.watched(m.x, m.z, .42, m.yaw)) m.yaw = y;
   }
   crawler(m, dt, vis, flares) {
     const L = L_(this), [p, d] = this.near(m, vis); let b = 0; for (const q of vis) { if (!q.fl) continue; const e = D(q, m); if (e > (q.foc ? 15 : 10)) continue; const c = ((m.x - q.x) * -Math.sin(q.yaw) + (m.z - q.z) * -Math.cos(q.yaw)) / (e || 1); if (c > (q.foc ? .95 : .9) && los(L, q.x, q.z, m.x, m.z)) b += (q.foc ? 2.8 : .8) * (q.bp || 1); } for (const f of flares) if (D(f, m) < 4.5 && los(L, f.x, f.z, m.x, m.z)) b += 2;

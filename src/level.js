@@ -122,16 +122,17 @@ function attempt(seed, floor, night) {
 export const cellOf = (L, x, z) => Math.floor(z / C) * L.N + Math.floor(x / C);
 export const solidAt = (L, x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); return i < 0 || j < 0 || i >= L.N || j >= L.N || L.g[j * L.N + i] === SOLID; };
 // Vzdálenost k první překážce (zeď nebo zavřené dveře) po mřížce.
-export function rayDist(L, x, z, dx, dz, max) {
+// see: pohled očima – i dovírající se dveře ještě propouští pohled
+export function rayDist(L, x, z, dx, dz, max, see) {
   let i = Math.floor(x / C), j = Math.floor(z / C); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(C / (dx || 1e-9)), tz = Math.abs(C / (dz || 1e-9));
   let mx = ((dx > 0 ? (i + 1) * C - x : x - i * C)) / Math.abs(dx || 1e-9), mz = ((dz > 0 ? (j + 1) * C - z : z - j * C)) / Math.abs(dz || 1e-9), t = 0;
   for (let k = 0; k < 90; k++) {
     if (i < 0 || j < 0 || i >= L.N || j >= L.N || L.g[j * L.N + i] === SOLID) return Math.min(t, max);
-    const d = L.doorAt[j * L.N + i]; if (d >= 0) { const D = L.doors[d]; const q = D.axis === 0 ? (D.wx - x) / (dx || 1e-9) : (D.wz - z) / (dz || 1e-9), exit = Math.min(mx, mz); if (q >= t && q <= exit) { const off = D.axis === 0 ? z + dz * q - D.wz : x + dx * q - D.wx; if (!D.open || Math.abs(off) > .55) return Math.min(q, max); } }
+    const d = L.doorAt[j * L.N + i]; if (d >= 0) { const D = L.doors[d]; const q = D.axis === 0 ? (D.wx - x) / (dx || 1e-9) : (D.wz - z) / (dz || 1e-9), exit = Math.min(mx, mz); if (q >= t && q <= exit) { const off = D.axis === 0 ? z + dz * q - D.wz : x + dx * q - D.wx; if (!(D.open || (see && D.ajar)) || Math.abs(off) > (see ? .62 : .55)) return Math.min(q, max); } }
     if (mx < mz) { t = mx; mx += tx; i += sx; } else { t = mz; mz += tz; j += sz; } if (t > max) return max;
   } return max;
 }
-export function los(L, x0, z0, x1, z1) { const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz); return d < .01 || rayDist(L, x0, z0, dx / d, dz / d, d) >= d - .02; }
+export function los(L, x0, z0, x1, z1, see) { const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz); return d < .01 || rayDist(L, x0, z0, dx / d, dz / d, d, see) >= d - .02; }
 export function collide(L, p, r) {
   for (let it = 0; it < 2; it++) {
     const i = Math.floor(p.x / C), j = Math.floor(p.z / C);
@@ -142,3 +143,14 @@ export function collide(L, p, r) {
   }
 }
 export function route(L, x0, z0, x1, z1) { const s = cellOf(L, x0, z0), g = cellOf(L, x1, z1); if (L.g[g] === SOLID || L.g[s] === SOLID) return null; return astar(L.N, s, g, (c, goal) => L.g[c] === SOLID || (L.blocked[c] && !goal) ? -1 : L.g[c] === DOOR ? 1.6 : 1); }
+
+// Poloviční vodorovný úhel, který obrazovka opravdu zabírá (při pohledu nahoru/dolů se do stran rozšíří).
+export const halfView = (aspect, fov, pitch) => { const v = Math.tan(fov * Math.PI / 360); return Math.atan2(v * aspect, Math.cos(pitch) - v * Math.abs(Math.sin(pitch))); };
+// Je z očí e vidět aspoň kousek postavy o poloměru r? Zkouší se celá šířka těla, ne jen střed.
+export function glimpse(L, e, x, z, r) {
+  const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d > 30) return false; if (d < .25) return true; const nx = -dz / d, nz = dx / d, va = (e.va || 1.1) + .06 + .05 / Math.max(d, .1);
+  for (let i = -14; i <= 14; i++) { const o = i / 14 * r, px = dx + nx * o, pz = dz + nz * o; let a = Math.atan2(-px, -pz) - e.yaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a < va && los(L, e.x, e.z, e.x + px, e.z + pz, true)) return true; } return false; }
+// Porcelán vidí hráč, když je kus těla v obraze a není úplná tma. Zblízka jde obrys tušit vždycky.
+export function dollSeen(L, p, all, glow, x, z, r, yaw) {
+  if (p.st === 'dead') return false; const k = p.hid >= 0 && L.lockers[p.hid], es = [k ? { x: k.x + k.fx * .2, z: k.z + k.fz * .2, yaw: p.yaw, va: p.va } : p]; if (!p.me && !k && p.tx !== undefined) es.push({ x: p.tx, z: p.tz, yaw: p.tyaw ?? p.yaw, va: p.va });
+  const hx = x + Math.sin(yaw) * .7, hz = z + Math.cos(yaw) * .7; for (const e of es) { if (!glimpse(L, e, x, z, r) && !glimpse(L, e, hx, hz, .2)) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < 5 || p.fl || glow?.(x, z) || glow?.(e.x, e.z) || all.some(q => q.fl && q.st === 'ok' && Math.hypot(q.x - x, q.z - z) < 22)) return true; } return false; }
