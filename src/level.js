@@ -116,6 +116,8 @@ function attempt(seed, floor, night) {
   for (let i = 0; i < 14 + floor * 7; i++) { const [x, y] = R() < .5 ? pick(corr) : (r => [ri(r.x, r.x + r.w - 1), ri(r.y + (r.i ? 0 : 1), r.y + r.h - 1)])(pick(rooms)); const wd = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])), w = wd.length && R() < .45 ? pick(wd) : -1; L.decals.push({ x: (x + .5) * C, z: (y + .5) * C, w, a: R() * 6.28, s: .6 + R() * 1.3, k: ri(0, 3), oy: .8 + R() * .9 }); }
   // příšery
   const cnt = Math.min(1 + floor + (night > 1 ? 1 : 0), 7), bag = shuffle(KINDS.slice()); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: i < 5 ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
+  // neškodní: Plašan utíká, Návštěva jen stojí a kouká
+  for (let i = 0; i < 1 + (floor > 2); i++) { const r = pick(rooms.slice(1)); L.spawns.push({ type: 'shy', x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); } L.spawns.push({ type: 'guest', x: (far[0].x + (far[0].w >> 1) + .5) * C, z: (far[0].y + (far[0].h >> 1) + .5) * C });
   return L;
 }
 
