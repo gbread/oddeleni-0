@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oddělení 0</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#d9d6c8;--dim:#8f8d80;--acc:#e0a24a;--red:#c8321f;--line:rgba(217,214,200,.18)}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#000;color:var(--ink);font:15px/1.5 Bahnschrift,"Segoe UI",sans-serif;overflow:hidden;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}.hide{display:none!important}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:5vh 7vw;background:linear-gradient(90deg,rgba(0,0,0,.86),rgba(0,0,0,.35) 60%,transparent);overflow:auto;z-index:5}
+.scr.full{background:rgba(3,4,4,.9)}h1{font-weight:700;font-size:clamp(46px,8vw,112px);line-height:.9;letter-spacing:-.02em;text-transform:uppercase}h1 b{color:var(--red);font-weight:700}
+h2{font-size:32px;font-weight:600;line-height:1.1;margin-bottom:14px}.lead{color:var(--dim);max-width:46ch;margin:16px 0 26px}
+button,input,select{font:inherit;color:inherit;background:rgba(10,11,11,.6);border:1px solid var(--line);padding:10px 16px;border-radius:2px}button{cursor:pointer;text-align:left}button:hover,button:focus-visible{border-color:var(--acc);color:#fff;outline:none}button.pri{background:var(--ink);color:#0b0c0b;border-color:var(--ink);font-weight:600}button.pri:hover{background:#fff}button:disabled{opacity:.4;cursor:default}
+.menu{display:flex;flex-direction:column;gap:8px;width:min(340px,100%)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>input{flex:1;min-width:0}input:focus{outline:none;border-color:var(--acc)}
+.small{font-size:13px;color:var(--dim)}.err{color:#ff8a70;min-height:1.5em;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;max-width:1080px;margin:16px 0}.card{border:1px solid var(--line);padding:14px 16px;background:rgba(12,13,13,.75);border-radius:2px}.card b{display:block;font-size:17px;margin-bottom:4px}button.card:hover{border-color:var(--acc)}button.card.sel{border-color:var(--acc);background:rgba(90,60,20,.35)}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;text-shadow:0 1px 3px #000}#obj{position:absolute;left:28px;top:24px;max-width:340px}#obj b{font-weight:600}#obj .small{display:block}
+#stat{position:absolute;left:28px;bottom:24px;display:grid;gap:7px;width:190px}.bar{height:3px;background:rgba(217,214,200,.16)}.bar i{display:block;height:100%;background:var(--ink)}#hp{display:flex;gap:5px}#hp i{width:22px;height:7px;background:var(--red)}#hp i.o{background:rgba(217,214,200,.15)}
+#inv{position:absolute;right:28px;bottom:24px;text-align:right;font-size:14px;color:var(--dim)}#inv b{color:var(--ink);font-weight:600}#inv kbd,.k{font:inherit;border:1px solid var(--line);padding:0 6px;border-radius:2px;color:var(--ink)}
+#use{position:absolute;left:50%;top:57%;transform:translateX(-50%);text-align:center}#use .bar{width:150px;margin:7px auto 0}#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(230,228,215,.5)}
+#msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;font-size:20px;transition:opacity .6s;opacity:0;width:min(620px,86vw)}#mic{position:absolute;left:250px;bottom:22px;font-size:13px;color:var(--dim)}#mic.t{color:var(--acc)}#mates{position:absolute;right:28px;top:24px;text-align:right;font-size:14px}#map{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1deg);width:min(74vmin,660px);z-index:3;box-shadow:0 20px 60px #000}
+table{border-collapse:collapse}td{padding:3px 18px 3px 0}td:last-child{color:#fff;font-variant-numeric:tabular-nums}
+</style></head><body><canvas id="c"></canvas>
+<div id="hud" class="hide"><div id="obj"></div><div id="mates"></div><div id="dot"></div><div id="use"></div><div id="msg"></div><div id="stat"><div id="hp"></div><div><span class="small">Baterka</span><div class="bar"><i id="bat"></i></div></div><div><span class="small">Dech</span><div class="bar"><i id="sta"></i></div></div></div><div id="mic"></div><div id="inv"></div></div>
+<canvas id="map" class="hide" width="720" height="720"></canvas>
+<div id="ui"></div><script src="game.js?v=4d5f9564"></script></body></html>

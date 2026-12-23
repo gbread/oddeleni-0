@@ -1,0 +1,144 @@
+// Čistá logika mapy (bez grafiky) – ze stejného seedu vznikne u všech hráčů stejné patro.
+export const C = 2.2, H = 2.9, SOLID = 0, ROOM = 1, CORR = 2, DOOR = 3, ELEV = 4;
+export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+export function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+export const hash = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 1, 0xC2B2AE35); h = Math.imul(h ^ h >>> 15, 0x27D4EB2F); return (h ^ h >>> 13) >>> 0; };
+
+class Heap { constructor() { this.a = []; } push(k, v) { const a = this.a; let i = a.length; a.push([k, v]); while (i) { const p = i - 1 >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() { const a = this.a, r = a[0], l = a.pop(); if (a.length) { a[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= a.length) break; if (c + 1 < a.length && a[c + 1][0] < a[c][0]) c++; if (a[i][0] <= a[c][0]) break; [a[c], a[i]] = [a[i], a[c]]; i = c; } } return r; } get n() { return this.a.length; } }
+
+export function astar(N, s, g, cost, turn = 0) {
+  const G = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), h = new Heap(), gx = g % N, gy = g / N | 0;
+  G[s] = 0; h.push(0, s);
+  while (h.n) {
+    const [, c] = h.pop(); if (c === g) { const p = [c]; let k = c; while (k !== s) p.push(k = from[k]); return p.reverse(); }
+    const x = c % N, y = c / N | 0, pd = from[c] < 0 ? 0 : c - from[c];
+    for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const n = ny * N + nx, w = cost(n, n === g); if (w < 0) continue;
+      const v = G[c] + w + (pd && n - c !== pd ? turn : 0); if (v < G[n] - 1e-6) { G[n] = v; from[n] = c; h.push(v + .5 * (Math.abs(nx - gx) + Math.abs(ny - gy)), n); } }
+  }
+  return null;
+}
+
+export const PROP = { // w = podél zdi, d = od zdi, h = výška odkládací plochy
+  bed: { w: .95, d: 2.0 }, desk: { w: 1.5, d: .75, h: .78 }, cabinet: { w: .95, d: .45 }, shelf: { w: 1.8, d: .5 }, optable: { w: .8, d: 2, h: .95 }, gurney: { w: .7, d: 1.9, h: .8, side: 1 },
+  sink: { w: .6, d: .5 }, tub: { w: 1.7, d: .8 }, drawers: { w: 2.15, d: .8 }, boxes: { w: 1.1, d: .9 }, iv: { w: .4, d: .4, thin: 1 }, wheelchair: { w: .7, d: .9, thin: 1 }, generator: { w: 2.0, d: 1.1 }, barrel: { w: .65, d: .65 },
+  locker: { w: .8, d: .6 }, chair: { w: .5, d: .5, thin: 1 }, panel: { w: 1.1, d: .25, thin: 1 } };
+const KIT = { ward: ['bed', 'bed', 'bed', 'iv', 'cabinet', 'locker', 'wheelchair', 'chair'], office: ['desk', 'desk', 'cabinet', 'cabinet', 'chair', 'shelf', 'locker'], storage: ['shelf', 'shelf', 'boxes', 'boxes', 'barrel', 'locker'],
+  surgery: ['cabinet', 'sink', 'iv', 'gurney', 'desk', 'locker'], bath: ['sink', 'sink', 'tub', 'tub', 'locker'], morgue: ['drawers', 'drawers', 'gurney', 'sink', 'cabinet', 'locker'], tech: ['barrel', 'boxes', 'generator', 'locker', 'shelf'] };
+export const KINDS = ['listener', 'doll', 'crawler', 'moth', 'orderly'];
+
+export function genLevel(seed, floor, night) {
+  for (let k = 0; k < 40; k++) { const L = attempt(hash(seed, k), floor, night); if (L) return L; }
+  throw new Error('generator');
+}
+function attempt(seed, floor, night) {
+  const R = rng(seed), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const N = 27 + Math.min(floor, 6) * 3, g = new Uint8Array(N * N), per = new Uint8Array(N * N), roomAt = new Int16Array(N * N).fill(-1), id = (x, y) => y * N + x;
+  const rooms = [], want = 7 + floor * 2;
+  const put = (w, h) => { for (let t = 0; t < 90; t++) { const x = ri(3, N - 4 - w), y = ri(3, N - 4 - h); if (rooms.every(r => x + w + 3 <= r.x || r.x + r.w + 3 <= x || y + h + 3 <= r.y || r.y + r.h + 3 <= y)) { rooms.push({ x, y, w, h, i: rooms.length, doors: [] }); return 1; } } };
+  put(5, 5); for (let i = 0; i < want * 3 && rooms.length < want; i++) put(ri(3, 6), ri(3, 6));
+  if (rooms.length < 6) return null;
+  const e = rooms[0];
+  for (const r of rooms) for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) { const c = id(x, y); if (x < r.x || y < r.y || x >= r.x + r.w || y >= r.y + r.h) per[c] = 1; else { g[c] = ROOM; roomAt[c] = r.i; } }
+  for (let x = 0; x < 5; x++) if (x !== 2) { const c = id(e.x + x, e.y); g[c] = SOLID; per[c] = 1; roomAt[c] = -1; } else g[id(e.x + x, e.y)] = ELEV;
+  const elev = { cx: e.x + 2, cy: e.y, x: (e.x + 2.5) * C, z: (e.y + .5) * C };
+  const mid = r => [r.x + r.w / 2, r.y + r.h / 2], dist = (a, b) => { const [ax, ay] = mid(a), [bx, by] = mid(b); return Math.abs(ax - bx) + Math.abs(ay - by); };
+  // propojení místností: kostra + smyčky (aby bylo kudy utíkat)
+  const edges = [], inT = [rooms[0]], out = rooms.slice(1);
+  while (out.length) { let b = null; for (const a of inT) for (const o of out) { const d = dist(a, o); if (!b || d < b[2]) b = [a, o, d]; } edges.push(b); inT.push(b[1]); out.splice(out.indexOf(b[1]), 1); }
+  for (const a of rooms) for (const b of rooms) if (a.i < b.i && dist(a, b) < 18 && R() < .5 && !edges.some(q => q[0] === a && q[1] === b || q[0] === b && q[1] === a)) edges.push([a, b]);
+  const doors = [], doorAt = new Int16Array(N * N).fill(-1);
+  const mkDoor = (r, o) => {
+    const [ax, ay] = mid(r), [bx, by] = mid(o); let d = Math.abs(bx - ax) > Math.abs(by - ay) ? (bx > ax ? 0 : 2) : (by > ay ? 1 : 3);
+    if (R() < .25) d = ri(0, 3); if (r.i === 0 && d === 3) d = pick([0, 1, 2]);
+    const ex = r.doors.find(q => q.d === d); if (ex && (R() < .6 || (r.w < 5 && r.h < 5))) return ex;
+    const lo = r.i === 0 && d !== 1 ? 2 : 1; let x, y;
+    if (d === 0 || d === 2) { x = d === 0 ? r.x + r.w : r.x - 1; y = r.y + ri(lo, r.h - 2); } else { y = d === 1 ? r.y + r.h : r.y - 1; x = r.x + ri(1, r.w - 2); }
+    const near = r.doors.find(q => Math.abs(q.x - x) + Math.abs(q.y - y) < 2); if (near) return near;
+    const D = { i: doors.length, x, y, d, axis: d % 2, open: R() < .3, ox: x + DIRS[d][0], oy: y + DIRS[d][1], wx: (x + .5) * C, wz: (y + .5) * C, metal: R() < .4 };
+    g[id(x, y)] = DOOR; doorAt[id(x, y)] = D.i; doors.push(D); r.doors.push(D); return D;
+  };
+  for (const [a, b] of edges) {
+    const p = mkDoor(a, b), q = mkDoor(b, a);
+    const path = astar(N, id(p.ox, p.oy), id(q.ox, q.oy), c => { const x = c % N, y = c / N | 0; return x < 1 || y < 1 || x > N - 2 || y > N - 2 || per[c] || g[c] === ROOM || g[c] === ELEV ? -1 : g[c] === CORR ? .55 : 1; }, .8);
+    if (!path) return null; for (const c of path) g[c] = CORR;
+  }
+  const L = { N, g, rooms, doors, doorAt, roomAt, elev, seed, floor, night, props: [], cols: [], colAt: new Map(), blocked: new Uint8Array(N * N), items: [], nodes: [], lamps: [], lockers: [], decals: [] };
+  const open = (x, y) => x >= 0 && y >= 0 && x < N && y < N && g[id(x, y)] !== SOLID;
+  // typy místností + cíl patra
+  L.obj = pick(['fuse', 'valve', 'candle']);
+  L.mod = floor === 1 ? 'none' : pick(['none', 'blackout', 'fog', 'flood', 'red', 'none']);
+  const far = rooms.slice(1).sort((a, b) => dist(b, e) - dist(a, e)); e.kind = 'lobby';
+  const kinds = shuffle(['ward', 'office', 'storage', 'surgery', 'bath', 'morgue']); rooms.slice(1).forEach((r, i) => r.kind = i < 6 ? kinds[i] : pick(kinds)); far[0].kind = 'tech';
+  const addCol = (x0, z0, x1, z1) => { const c = { x0, z0, x1, z1 }; L.cols.push(c); for (let y = Math.floor(z0 / C); y <= Math.floor(z1 / C); y++) for (let x = Math.floor(x0 / C); x <= Math.floor(x1 / C); x++) { const k = id(x, y); L.colAt.has(k) ? L.colAt.get(k).push(c) : L.colAt.set(k, [c]); } };
+  for (const D of doors) { const a = .55, t = .14, w = C / 2; if (D.axis === 0) { addCol(D.wx - t, D.wz - w, D.wx + t, D.wz - a); addCol(D.wx - t, D.wz + a, D.wx + t, D.wz + w); } else { addCol(D.wx - w, D.wz - t, D.wx - a, D.wz + t); addCol(D.wx + a, D.wz - t, D.wx + w, D.wz + t); } }
+  const doorFront = new Set(doors.map(D => id(D.x - DIRS[D.d][0], D.y - DIRS[D.d][1]))), used = new Set(doorFront); used.add(id(elev.cx, elev.cy + 1));
+  const connected = r => { const cs = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const c = id(x, y); if (g[c] !== SOLID && !L.blocked[c]) cs.push(c); } const S = new Set([cs[0]]), q = [cs[0]]; while (q.length) { const c = q.pop(); for (const d of [1, -1, N, -N]) if (roomAt[c + d] === r.i && !L.blocked[c + d] && g[c + d] !== SOLID && !S.has(c + d)) { S.add(c + d); q.push(c + d); } } return S.size === cs.length; };
+  const place = (type, x, y, d, r, centered) => {
+    const P = PROP[type], c = id(x, y); if (used.has(c)) return null;
+    if (!P.thin && r) { L.blocked[c] = 1; if (!connected(r)) { L.blocked[c] = 0; return null; } }
+    let w = P.w, dp = P.d, ry; const [dx, dy] = DIRS[d]; ry = Math.atan2(-dx, -dy);
+    let off = centered ? 0 : C / 2 - dp / 2 - .04; if (P.side && !centered) { off = C / 2 - w / 2 - .05; ry += Math.PI / 2;[w, dp] = [dp, w]; }
+    const px = (x + .5) * C + dx * off, pz = (y + .5) * C + dy * off, hx = (dx ? dp : w) / 2, hz = (dx ? w : dp) / 2;
+    const p = { type, x: px, z: pz, ry, fx: -dx, fz: -dy, h: P.h, s: ri(0, 1e6), r }; used.add(c); L.props.push(p); addCol(px - hx, pz - hz, px + hx, pz + hz);
+    if (type === 'locker') { p.li = L.lockers.length; L.lockers.push(p); } return p;
+  };
+  const wallCells = r => { const o = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (g[id(x, y)] === ROOM) DIRS.forEach(([dx, dy], d) => { if (g[id(x + dx, y + dy)] === SOLID) o.push([x, y, d]); }); return shuffle(o); };
+  // cíle
+  const nObj = Math.min(2 + Math.ceil(floor / 2) + (night > 2 ? 1 : 0), rooms.length - 2);
+  const objRooms = shuffle(rooms.slice(2).filter(r => r !== far[0])).slice(0, nObj - (L.obj === 'fuse' ? 0 : 1)); if (L.obj !== 'fuse') objRooms.push(far[0]);
+  const nodeRooms = L.obj === 'fuse' ? [far[0]] : objRooms;
+  for (const r of nodeRooms) { let ok = 0; for (const [x, y, d] of wallCells(r)) { if (used.has(id(x, y))) continue; const [dx, dy] = DIRS[d], w = L.obj === 'candle' ? .35 : .97; used.add(id(x, y)); L.nodes.push({ i: L.nodes.length, type: L.obj === 'fuse' ? 'panel' : L.obj, x: (x + .5) * C + dx * w, z: (y + .5) * C + dy * w, y: L.obj === 'candle' ? .3 : 1.25, ry: Math.atan2(-dx, -dy), done: false }); ok = 1; break; } if (!ok) return null; }
+  L.need = L.obj === 'fuse' ? objRooms.length : L.nodes.length;
+  // vybavení
+  for (const r of rooms) {
+    if (r.kind === 'lobby') { for (const [x, y, d] of wallCells(r).slice(0, 5)) place(pick(['chair', 'chair', 'wheelchair', 'cabinet', 'locker']), x, y, d, r); continue; }
+    if ((r.kind === 'surgery' || r.kind === 'morgue') && r.w > 3 && r.h > 3) place('optable', r.x + (r.w >> 1), r.y + (r.h >> 1), 1, r, true);
+    const wc = wallCells(r), n = Math.min(3 + (r.w * r.h >> 2), 11); let k = 0, hasL = 0;
+    for (const [x, y, d] of wc) { if (k >= n) break; let t = pick(KIT[r.kind]); if (t === 'locker' && hasL++) t = KIT[r.kind][0]; if (place(t, x, y, d, r)) k++; }
+  }
+  const corr = []; for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (g[id(x, y)] === CORR) corr.push([x, y]);
+  const nearDoor = (x, y) => DIRS.some(([a, b]) => g[id(x + a, y + b)] === DOOR);
+  for (const [x, y] of corr) if (R() < .13 && !nearDoor(x, y)) { const ds = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])); if (ds.length) place(pick(['locker', 'locker', 'gurney', 'chair', 'wheelchair', 'barrel', 'iv']), x, y, pick(ds), null); }
+  // světla
+  const litP = L.mod === 'blackout' ? 0 : Math.max(.2, .55 - floor * .05);
+  const lamp = (x, z, room) => { const red = L.mod === 'red' || R() < .1; L.lamps.push({ x, z, y: H - .1, on: R() < litP, flick: R() < .5 ? R() * .9 + .1 : 0, ph: R() * 100, col: red ? [1, .12, .06] : room && R() < .5 ? [1, .72, .42] : [.72, .9, 1], ax: R() < .5 }); };
+  for (const r of rooms) if (r.i) { lamp((r.x + r.w / 2) * C, (r.y + r.h / 2) * C, 1); } L.lamps.push({ x: elev.x, z: elev.z, y: H - .1, on: true, flick: .3, ph: 3, col: [.75, 1, .85], elev: true });
+  lamp((e.x + 2.5) * C, (e.y + 3) * C, 1); L.lamps.at(-1).on = true;
+  const lc = []; for (const [x, y] of shuffle(corr.slice())) if (lc.every(q => Math.abs(q[0] - x) + Math.abs(q[1] - y) > 4)) { lc.push([x, y]); lamp((x + .5) * C, (y + .5) * C, 0); }
+  // předměty
+  const spots = r => { const o = L.props.filter(p => p.r === r && p.h && !p.item && !L.blocked[cellOf(L, p.x + p.fx * 1.6, p.z + p.fz * 1.6)] && !solidAt(L, p.x + p.fx * 1.6, p.z + p.fz * 1.6)).map(p => ({ x: p.x, z: p.z, y: p.h, p })); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const c = id(x, y); if (g[c] === ROOM && !L.blocked[c] && !used.has(c)) o.push({ x: (x + .25 + R() * .5) * C, z: (y + .25 + R() * .5) * C, y: 0, c }); } return shuffle(o); };
+  const item = (type, r) => { const s = spots(r); if (!s.length) return false; const q = R() < .6 && s.find(a => a.p) || s[0]; if (q.p) q.p.item = 1; else used.add(q.c); L.items.push({ i: L.items.length, type, x: q.x, y: q.y, z: q.z, ry: R() * 6, taken: false }); return true; };
+  if (L.obj === 'fuse') for (const r of objRooms) if (!item('fuse', r)) return null;
+  const rr = () => pick(rooms.slice(1)); for (const [t, n] of [['battery', 4 + floor], ['medkit', 1 + (R() < .5)], ['flare', 2 + (floor > 2)], ['bottle', 3], ['file', 2]]) for (let i = 0; i < n; i++) item(t, rr());
+  // dekory
+  for (let i = 0; i < 14 + floor * 7; i++) { const [x, y] = R() < .5 ? pick(corr) : (r => [ri(r.x, r.x + r.w - 1), ri(r.y + (r.i ? 0 : 1), r.y + r.h - 1)])(pick(rooms)); const wd = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])), w = wd.length && R() < .45 ? pick(wd) : -1; L.decals.push({ x: (x + .5) * C, z: (y + .5) * C, w, a: R() * 6.28, s: .6 + R() * 1.3, k: ri(0, 3), oy: .8 + R() * .9 }); }
+  // příšery
+  const cnt = Math.min(1 + floor + (night > 1 ? 1 : 0), 7), bag = shuffle(KINDS.slice()); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: i < 5 ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
+  return L;
+}
+
+export const cellOf = (L, x, z) => Math.floor(z / C) * L.N + Math.floor(x / C);
+export const solidAt = (L, x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); return i < 0 || j < 0 || i >= L.N || j >= L.N || L.g[j * L.N + i] === SOLID; };
+// Vzdálenost k první překážce (zeď nebo zavřené dveře) po mřížce.
+export function rayDist(L, x, z, dx, dz, max) {
+  let i = Math.floor(x / C), j = Math.floor(z / C); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(C / (dx || 1e-9)), tz = Math.abs(C / (dz || 1e-9));
+  let mx = ((dx > 0 ? (i + 1) * C - x : x - i * C)) / Math.abs(dx || 1e-9), mz = ((dz > 0 ? (j + 1) * C - z : z - j * C)) / Math.abs(dz || 1e-9), t = 0;
+  for (let k = 0; k < 90; k++) {
+    if (i < 0 || j < 0 || i >= L.N || j >= L.N || L.g[j * L.N + i] === SOLID) return Math.min(t, max);
+    const d = L.doorAt[j * L.N + i]; if (d >= 0) { const D = L.doors[d]; const q = D.axis === 0 ? (D.wx - x) / (dx || 1e-9) : (D.wz - z) / (dz || 1e-9), exit = Math.min(mx, mz); if (q >= t && q <= exit) { const off = D.axis === 0 ? z + dz * q - D.wz : x + dx * q - D.wx; if (!D.open || Math.abs(off) > .55) return Math.min(q, max); } }
+    if (mx < mz) { t = mx; mx += tx; i += sx; } else { t = mz; mz += tz; j += sz; } if (t > max) return max;
+  } return max;
+}
+export function los(L, x0, z0, x1, z1) { const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz); return d < .01 || rayDist(L, x0, z0, dx / d, dz / d, d) >= d - .02; }
+export function collide(L, p, r) {
+  for (let it = 0; it < 2; it++) {
+    const i = Math.floor(p.x / C), j = Math.floor(p.z / C);
+    const push = (x0, z0, x1, z1) => { const qx = Math.max(x0, Math.min(x1, p.x)), qz = Math.max(z0, Math.min(z1, p.z)), dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz); if (d >= r) return; if (d > 1e-5) { p.x = qx + dx / d * r; p.z = qz + dz / d * r; } else { const a = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z], m = a.indexOf(Math.min(...a)); if (m === 0) p.x = x0 - r; else if (m === 1) p.x = x1 + r; else if (m === 2) p.z = z0 - r; else p.z = z1 + r; } };
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b, c = y * L.N + x; if (x < 0 || y < 0 || x >= L.N || y >= L.N || L.g[c] === SOLID) { push(x * C, y * C, x * C + C, y * C + C); continue; }
+      for (const q of L.colAt.get(c) || []) push(q.x0, q.z0, q.x1, q.z1);
+      const d = L.doorAt[c]; if (d >= 0 && !L.doors[d].open) { const D = L.doors[d]; D.axis === 0 ? push(D.wx - .06, D.wz - .55, D.wx + .06, D.wz + .55) : push(D.wx - .55, D.wz - .06, D.wx + .55, D.wz + .06); } }
+  }
+}
+export function route(L, x0, z0, x1, z1) { const s = cellOf(L, x0, z0), g = cellOf(L, x1, z1); if (L.g[g] === SOLID || L.g[s] === SOLID) return null; return astar(L.N, s, g, (c, goal) => L.g[c] === SOLID || (L.blocked[c] && !goal) ? -1 : L.g[c] === DOOR ? 1.6 : 1); }
