@@ -59,7 +59,7 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
     const p = G.players.get(id), L = G.L, o = Number.isInteger(a.i) ? L.props[a.i] : null, all = x => net.all({ t: 'use', i: a.i, k: a.k, by: id, ...x }), n = (r, q = o) => G.dir.noise(q.x, q.z, r), num = v => Number.isFinite(v); if (!p) return;
     if (a.k === 'unbar') { const d = L.doors[a.d]; if (d?.bar) net.all({ t: 'use', k: 'unbar', d: a.d, by: id }); return; }
     if (a.k === 'ram') { const d = L.doors[a.d]; if (d?.bar) { G.dir.noise(d.wx, d.wz, 15); net.all({ t: 'use', k: 'smash', d: a.d }); } return; }
-    if (!o || D(p, o) > 5) return; const busy = o.lock > G.t && o.lockBy !== id, lock = () => { o.lock = G.t + .8; o.lockBy = id; };
+    if (!o) return; if (p.a?.i !== o.i && D(p, o) > 5) { if (o.mv && ['put', 'shove', 'bar'].includes(a.k)) net.all({ t: 'use', k: 'put', i: o.i, x: o.x, z: o.z, ry: o.ry }); return; } const busy = o.lock > G.t && o.lockBy !== id, lock = () => { o.lock = G.t + .8; o.lockBy = id; };
     switch (a.k) {
       case 'sit': if (o.mv && !o.body && !who(a.i, 'sit', 'carry') && !busy) { lock(); all(); } break;
       case 'push': if (o.mv && o.type !== 'chair' && !who(a.i, 'push') && !busy) { lock(); all(); } break;
