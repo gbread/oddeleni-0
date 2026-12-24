@@ -64,7 +64,7 @@ function attempt(seed, floor, night) {
     const path = astar(N, id(p.ox, p.oy), id(q.ox, q.oy), c => { const x = c % N, y = c / N | 0; return x < 1 || y < 1 || x > N - 2 || y > N - 2 || per[c] || g[c] === ROOM || g[c] === ELEV ? -1 : g[c] === CORR ? .55 : 1; }, .8);
     if (!path) return null; for (const c of path) g[c] = CORR;
   }
-  const L = { N, g, rooms, doors, doorAt, roomAt, elev, seed, floor, night, props: [], cols: [], colAt: new Map(), blocked: new Uint8Array(N * N), items: [], nodes: [], lamps: [], lockers: [], decals: [] };
+  const L = { N, g, rooms, doors, doorAt, roomAt, elev, seed, floor, night, props: [], cols: [], colAt: new Map(), blocked: new Uint8Array(N * N), items: [], nodes: [], lamps: [], lockers: [], mov: [], decals: [] };
   const open = (x, y) => x >= 0 && y >= 0 && x < N && y < N && g[id(x, y)] !== SOLID;
   // typy místností + cíl patra
   L.obj = pick(['fuse', 'valve', 'candle']);
@@ -81,8 +81,8 @@ function attempt(seed, floor, night) {
     let w = P.w, dp = P.d, ry; const [dx, dy] = DIRS[d]; ry = Math.atan2(-dx, -dy);
     let off = centered ? 0 : C / 2 - dp / 2 - .04; if (P.side && !centered) { off = C / 2 - w / 2 - .05; ry += Math.PI / 2;[w, dp] = [dp, w]; }
     const px = (x + .5) * C + dx * off, pz = (y + .5) * C + dy * off, hx = (dx ? dp : w) / 2, hz = (dx ? w : dp) / 2;
-    const p = { type, x: px, z: pz, ry, fx: -dx, fz: -dy, h: P.h, s: ri(0, 1e6), r }; used.add(c); L.props.push(p); addCol(px - hx, pz - hz, px + hx, pz + hz);
-    if (type === 'locker') { p.li = L.lockers.length; L.lockers.push(p); } return p;
+    const p = { type, x: px, z: pz, ry, fx: -dx, fz: -dy, h: P.h, s: ri(0, 1e6), r }; used.add(c); L.props.push(p); p.i = L.props.length - 1; if (MOV[type]) { p.mv = true; p.thin = P.thin; if (type === 'gurney') p.body = rng(p.s)() < .45; if (type === 'chair') p.tilt = rng(p.s)() < .3; L.mov.push(p); moveBox(p); } else addCol(px - hx, pz - hz, px + hx, pz + hz);
+    if (type === 'locker') addHide(L, p); return p;
   };
   const wallCells = r => { const o = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (g[id(x, y)] === ROOM) DIRS.forEach(([dx, dy], d) => { if (g[id(x + dx, y + dy)] === SOLID) o.push([x, y, d]); }); return shuffle(o); };
   // cíle
@@ -108,12 +108,13 @@ function attempt(seed, floor, night) {
   lamp((e.x + 2.5) * C, (e.y + 3) * C, 1); L.lamps.at(-1).on = true;
   const lc = []; for (const [x, y] of shuffle(corr.slice())) if (lc.every(q => Math.abs(q[0] - x) + Math.abs(q[1] - y) > 4)) { lc.push([x, y]); lamp((x + .5) * C, (y + .5) * C, 0); }
   // předměty
-  const spots = r => { const o = L.props.filter(p => p.r === r && p.h && !p.item && !L.blocked[cellOf(L, p.x + p.fx * 1.6, p.z + p.fz * 1.6)] && !solidAt(L, p.x + p.fx * 1.6, p.z + p.fz * 1.6)).map(p => ({ x: p.x, z: p.z, y: p.h, p })); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const c = id(x, y); if (g[c] === ROOM && !L.blocked[c] && !used.has(c)) o.push({ x: (x + .25 + R() * .5) * C, z: (y + .25 + R() * .5) * C, y: 0, c }); } return shuffle(o); };
+  const spots = r => { const o = L.props.filter(p => p.r === r && p.h && !p.mv && !p.item && !L.blocked[cellOf(L, p.x + p.fx * 1.6, p.z + p.fz * 1.6)] && !solidAt(L, p.x + p.fx * 1.6, p.z + p.fz * 1.6)).map(p => ({ x: p.x, z: p.z, y: p.h, p })); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const c = id(x, y); if (g[c] === ROOM && !L.blocked[c] && !used.has(c)) o.push({ x: (x + .25 + R() * .5) * C, z: (y + .25 + R() * .5) * C, y: 0, c }); } return shuffle(o); };
   const item = (type, r) => { const s = spots(r); if (!s.length) return false; const q = R() < .6 && s.find(a => a.p) || s[0]; if (q.p) q.p.item = 1; else used.add(q.c); L.items.push({ i: L.items.length, type, x: q.x, y: q.y, z: q.z, ry: R() * 6, taken: false }); return true; };
   if (L.obj === 'fuse') for (const r of objRooms) if (!item('fuse', r)) return null;
   const rr = () => pick(rooms.slice(1)); for (const [t, n] of [['battery', 4 + floor], ['medkit', 1 + (R() < .5)], ['flare', 2 + (floor > 2)], ['bottle', 3], ['file', 2]]) for (let i = 0; i < n; i++) item(t, rr());
   // dekory
   for (let i = 0; i < 14 + floor * 7; i++) { const [x, y] = R() < .5 ? pick(corr) : (r => [ri(r.x, r.x + r.w - 1), ri(r.y + (r.i ? 0 : 1), r.y + r.h - 1)])(pick(rooms)); const wd = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])), w = wd.length && R() < .45 ? pick(wd) : -1; L.decals.push({ x: (x + .5) * C, z: (y + .5) * C, w, a: R() * 6.28, s: .6 + R() * 1.3, k: ri(0, 3), oy: .8 + R() * .9 }); }
+  for (const p of L.props) if (['bed', 'desk', 'optable', 'tub', 'drawers'].includes(p.type)) addHide(L, p);
   // příšery
   const cnt = Math.min(1 + floor + (night > 1 ? 1 : 0), 7), bag = shuffle(KINDS.slice()); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: i < 5 ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
   // neškodní: Plašan utíká, Návštěva jen stojí a kouká
@@ -135,11 +136,22 @@ export function rayDist(L, x, z, dx, dz, max, see) {
   } return max;
 }
 export function los(L, x0, z0, x1, z1, see) { const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz); return d < .01 || rayDist(L, x0, z0, dx / d, dz / d, d, see) >= d - .02; }
-export function collide(L, p, r) {
+// pohyblivé vybavení: žádná pevná kolize, jen obdélník, který jede s ním
+const MOV = { chair: [.25, .25], wheelchair: [.34, .42], gurney: [.33, .94] };
+export function moveBox(p) { const [a, b] = MOV[p.type], c = Math.abs(Math.cos(p.ry)), s = Math.abs(Math.sin(p.ry)); p.hx = a * c + b * s; p.hz = a * s + b * c; }
+// úkryt: odkud se kouká (ex, ey, ez), kterým směrem a kudy se leze ven (xx, xz)
+function addHide(L, p) {
+  const w = (lx, lz) => [p.x + lx * Math.cos(p.ry) + lz * Math.sin(p.ry), p.z - lx * Math.sin(p.ry) + lz * Math.cos(p.ry)], P = PROP[p.type], out = (p.type === 'optable' ? .42 : p.type === 'bed' ? .5 : P.d / 2) + .4;
+  const E = { locker: [0, .31, 1.55, .6, .4], bed: [0, 0, .24, 1.2, .25], desk: [.18, -.12, .5, .9, .4], optable: [0, 0, .5, 1.4, .3], tub: [.5, 0, .68, 1.3, 1.2], drawers: [0, .42, 1.02, .5, .3] }[p.type]; let xs = [[p.x + p.fx * out, p.z + p.fz * out]]; if (p.type === 'optable' || p.type === 'bed') xs = [w(out, 0), w(-out, 0), w(0, 1.4), w(0, -1.4)].sort((a, b) => ((b[0] - p.x) * p.fx + (b[1] - p.z) * p.fz) - ((a[0] - p.x) * p.fx + (a[1] - p.z) * p.fz));
+  const x = xs.find(([x, z]) => { const q = { x, z }; collide(L, q, .29); return Math.hypot(q.x - x, q.z - z) < .3 && los(L, p.x, p.z, q.x, q.z); }); if (!x) return; const [ex, ez] = w(E[0], E[1]), yaw = p.type === 'tub' ? p.ry + Math.PI / 2 : p.type === 'bed' || p.type === 'optable' ? Math.atan2(p.x - x[0], p.z - x[1]) : Math.atan2(-p.fx, -p.fz);
+  const sk = p.type === 'bed' ? .3 : -.12, side = p.type === 'bed' || p.type === 'optable' ? [(x[0] - p.x) * sk, (x[1] - p.z) * sk] : [0, 0]; p.hi = L.lockers.length; L.lockers.push({ k: p.type, pi: p.i, x: p.x, z: p.z, fx: p.fx, fz: p.fz, ex: ex + side[0], ey: E[2], ez: ez + side[1], yaw, lim: E[3], pl: E[4], xx: x[0], xz: x[1] });
+}
+export function collide(L, p, r, skip) {
   for (let it = 0; it < 2; it++) {
     const i = Math.floor(p.x / C), j = Math.floor(p.z / C);
     const push = (x0, z0, x1, z1) => { const qx = Math.max(x0, Math.min(x1, p.x)), qz = Math.max(z0, Math.min(z1, p.z)), dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz); if (d >= r) return; if (d > 1e-5) { p.x = qx + dx / d * r; p.z = qz + dz / d * r; } else { const a = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z], m = a.indexOf(Math.min(...a)); if (m === 0) p.x = x0 - r; else if (m === 1) p.x = x1 + r; else if (m === 2) p.z = z0 - r; else p.z = z1 + r; } };
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b, c = y * L.N + x; if (x < 0 || y < 0 || x >= L.N || y >= L.N || L.g[c] === SOLID) { push(x * C, y * C, x * C + C, y * C + C); continue; }
+      if (!a && !b) for (const q of L.mov) if (q !== skip && !q.off && Math.abs(q.x - p.x) < 1.6 && Math.abs(q.z - p.z) < 1.6) push(q.x - q.hx, q.z - q.hz, q.x + q.hx, q.z + q.hz);
       for (const q of L.colAt.get(c) || []) push(q.x0, q.z0, q.x1, q.z1);
       const d = L.doorAt[c]; if (d >= 0 && !L.doors[d].open) { const D = L.doors[d]; D.axis === 0 ? push(D.wx - .06, D.wz - .55, D.wx + .06, D.wz + .55) : push(D.wx - .55, D.wz - .06, D.wx + .55, D.wz + .06); } }
   }
@@ -154,5 +166,5 @@ export function glimpse(L, e, x, z, r) {
   for (let i = -14; i <= 14; i++) { const o = i / 14 * r, px = dx + nx * o, pz = dz + nz * o; let a = Math.atan2(-px, -pz) - e.yaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a < va && los(L, e.x, e.z, e.x + px, e.z + pz, true)) return true; } return false; }
 // Porcelán vidí hráč, když je kus těla v obraze a není úplná tma. Zblízka jde obrys tušit vždycky.
 export function dollSeen(L, p, all, glow, x, z, r, yaw) {
-  if (p.st === 'dead') return false; const k = p.hid >= 0 && L.lockers[p.hid], es = [k ? { x: k.x + k.fx * .2, z: k.z + k.fz * .2, yaw: p.yaw, va: p.va } : p]; if (!p.me && !k && p.tx !== undefined) es.push({ x: p.tx, z: p.tz, yaw: p.tyaw ?? p.yaw, va: p.va });
+  if (p.st === 'dead') return false; const k = p.hid >= 0 && L.lockers[p.hid], es = [k ? { x: k.ex, z: k.ez, yaw: p.yaw, va: p.va } : p.ox || p.oz ? { x: p.x + p.ox, z: p.z + p.oz, yaw: p.yaw, va: p.va } : p]; if (!p.me && !k && p.tx !== undefined) es.push({ x: p.tx, z: p.tz, yaw: p.tyaw ?? p.yaw, va: p.va });
   const hx = x + Math.sin(yaw) * .7, hz = z + Math.cos(yaw) * .7; for (const e of es) { if (!glimpse(L, e, x, z, r) && !glimpse(L, e, hx, hz, .2)) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < 5 || p.fl || glow?.(x, z) || glow?.(e.x, e.z) || all.some(q => q.fl && q.st === 'ok' && Math.hypot(q.x - x, q.z - z) < 22)) return true; } return false; }

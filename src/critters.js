@@ -21,6 +21,8 @@ export class Critters {
     const I = (g, m, n, sh) => { const o = new THREE.InstancedMesh(g, m, Math.max(1, n)); o.count = n; o.frustumCulled = false; o.castShadow = !!sh; o.receiveShadow = true; this.g.add(o); return o; }, n = this.rats.length; this.body = I(geo.rat, mat.fur, n, 1); this.leg = I(geo.leg, mat.skin, n * 4); this.tail = I(geo.tail, mat.skin, n * TAIL, 1); this.eye = I(geo.eye, mat.eye, n); this.bug = I(geo.roach, mat.roach, this.nests.length * 13);
   }
   fill(q) { q.on = false; for (const b of q.a) { const a = R(0, 6.28), r = R(.05, .85); Object.assign(b, { x: q.x + Math.cos(a) * r, z: q.z + Math.sin(a) * r, yaw: R(0, 6.28), k: 1, s: R(.8, 1.5), v: 0, w: R(0, 2), dl: R(0, .35) }); } }
+  // vyrazí z prohledávané skříně
+  burst(p) { const L = this.L, o = this.open.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], far = this.rats.slice().sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z)); if (!o) return; for (const r of far.slice(0, 2)) { r.x = p.x + p.fx * .5 + R(-.2, .2); r.z = p.z + p.fz * .5 + R(-.2, .2); r.cool = .9; const f = fleeTo(L, this.open, o, [p], true); if (f) { r.st = 2; r.path = f.path; r.pi = 1; r.sp = R(3.6, 4.8); } } }
   // koho se lekne: blízkost, kužel baterky, hluk
   threat(o, ps, near, beam) { for (const p of ps) { if (p.st !== 'ok' || p.hid >= 0) continue; const d = Math.hypot(p.x - o.x, p.z - o.z); if (d > 9) continue; const c = ((o.x - p.x) * -Math.sin(p.yaw) + (o.z - p.z) * -Math.cos(p.yaw)) / (d || 1); if ((d < near * (p.cr ? .5 : p.mv === 2 ? 1.5 : 1) || (p.fl && c > .93 && d < beam)) && los(this.L, p.x, p.z, o.x, o.z)) return p; } return null; }
   update(dt, t, ps, eye) {
