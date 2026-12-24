@@ -47,4 +47,5 @@ rtc.join = async (code, name) => {
 rtc.callAll = () => { for (const id of rtc.order) if (id !== rtc.id && !rtc.calls.has(id)) { const k = rtc.peer.call(id, rtc.stream()); if (k) { rtc.calls.set(id, k); k.on('stream', s => rtc.on.voice(id, s)); } } };
 rtc.bye = () => { for (const id of rtc.conns.keys()) raw(id, { s: 'bye' }); };
 rtc.close = () => { rtc.bye(); const p = rtc.peer, d = rtc.door; Object.assign(rtc, { peer: null, door: null, id: null, host: null, code: '', order: [], names: {}, conns: new Map(), last: new Map(), calls: new Map(), wait: new Map() }); p?.destroy(); d?.destroy(); };
-rtc.tick = () => { if (!rtc.peer) return; const n = performance.now(); for (const [id] of rtc.conns) { raw(id, { s: 'ping' }); if (n - (rtc.last.get(id) || n) > 9000) { const c = rtc.conns.get(id); lost(id, c); c?.close(); } } };
+rtc.tick = () => { if (!rtc.peer) return; const n = performance.now(), froze = n - (rtc.tk || n) > 4000; rtc.tk = n; // když jsem zamrzl já, zprávy ostatních teprve čekají ve frontě
+  for (const [id] of rtc.conns) { raw(id, { s: 'ping' }); if (froze) rtc.last.set(id, n); if (n - (rtc.last.get(id) || n) > 20000) { const c = rtc.conns.get(id); lost(id, c); c?.close(); } } };
