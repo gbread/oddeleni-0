@@ -89,7 +89,7 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
       case 'sit': unb(); free(p); p.v = 0; snd('cloth', p, .7); if (my && me.st === 'ok') sit(p); else if (q) q.a = { k: 'sit', i: e.i }; break;
       case 'load': free(p); snd('cloth', p); { const t = G.players.get(e.id); if (e.id === net.id) { if (me.st === 'down') { sit(p); msg('Vezou tě. Krvácíš pomaleji.', 3); } } else if (t) t.a = { k: 'sit', i: e.i }; } break;
       case 'push': case 'carry': unb(); free(p); p.v = 0; snd(e.k === 'carry' ? 'wood' : 'wheel', p, .8); if (e.k === 'carry') p.off = true; if (my && me.st === 'ok') { me.a = { k: e.k, i: e.i, b: 0 }; me.ct = false; } else if (q) q.a = { k: e.k, i: e.i }; break;
-      case 'put': free(p); if (!(my && me.a?.i === e.i)) set(); if (!my && q?.a?.i === e.i) q.a = null; settle(p); place(p); if (p.type === 'chair') snd('wood', p, .7); break;
+      case 'put': free(p); p.v = 0; if (!(my && me.a?.i === e.i)) set(); if (!my && q?.a?.i === e.i) q.a = null; settle(p); place(p); if (p.type === 'chair') snd('wood', p, .7); break;
       case 'shove': free(p); set(); p.v = e.v || 5.2; p.dir = e.d ?? p.ry; p.hits = {}; if (!my && q) q.a = null; snd('wheel', p, 1.2); break;
       case 'bar': free(p); p.off = false; p.lift = 0; p.v = 0; if (q && !my) q.a = null; { const ax = d.axis === 0; p.x = d.wx + (ax ? e.s * .36 : 0); p.z = d.wz + (ax ? 0 : e.s * .36); p.ry = Math.atan2(ax ? e.s : 0, ax ? 0 : e.s); d.bar = p; place(p); snd('wood', p, 1.3); if (my) toast('Dveře jsou zapřené'); } break;
       case 'unbar': if (d?.bar) { snd('wood', d.bar); T.clear(d, .75); } break;
