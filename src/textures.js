@@ -40,6 +40,16 @@ export async function makeTextures(progress, aniso) {
     const s = ss(.5, .75, at(B, x * 2, y >> 3)) * ss(.45, .65, a); dirt(o, s * .75, 66, 44, 20); dirt(o, ss(.2, 0, v + (b - .5) * .2) * .65); o.rough += s * .4; });
   await tick(.5);
   make('concrete', 1024, 3, 3, 5, (u, v, x, y, o) => { const a = at(A, x, y), b = at(B, x, y), f = at(F, x, y), wet = ss(.52, .66, a), crk = at(K, x, y) > .93; set(o, 112, 108, 100, .55 + b * .5 + f * .25); o.h = f * .3 + b * .5; o.rough = .92 - wet * .55; dirt(o, wet * .55, 24, 24, 22); if (crk) { dirt(o, .8, 14, 13, 12); o.h -= .6; } if (f > .74) o.h -= .3; });
+  await tick(.55);
+  make('brick', 1024, 2.4, 2.4, 7, (u, v, x, y, o) => { // režné cihly s vypadanou spárou
+    const ny = 28, ty = v * ny, j = ty | 0, tx = u * 10 + (j & 1) * .5, i = Math.floor(tx) % 10, fx = tx - Math.floor(tx), fy = ty - j, a = at(A, x, y), b = at(B, x, y), f = at(F, x, y), e = Math.min(Math.min(fx, 1 - fx) * 2.8, Math.min(fy, 1 - fy)), g = ss(.07, .17, e + (f - .5) * .12), r = hs(i, j, 21), wet = ss(.52, .68, a);
+    if (g < .5) { set(o, 96, 90, 78, .5 + f * .6); o.h = f * .2; o.rough = .97; } else { const c = .55 + r * .4 + f * .35; set(o, 124, 66 + r * 14, 48, c); o.h = .55 + f * .22 - (r > .93 ? .4 : 0); o.rough = .9; }
+    dirt(o, wet * .6, 26, 24, 20); o.rough -= wet * .45; const sal = ss(.6, .72, b) * .5; o.r = mix(o.r, 150, sal * .5); o.g = mix(o.g, 146, sal * .5); o.b = mix(o.b, 134, sal * .5); });
+  make('stone', 1024, 3.2, 3.2, 8, (u, v, x, y, o) => { // hrubě tesané kvádry
+    const ny = 7, ty = v * ny, j = ty | 0, tx = u * 5 + (j * .37 % 1), i = Math.floor(tx) % 5, fx = tx - Math.floor(tx), fy = ty - j, a = at(A, x, y), b = at(B, x, y), f = at(F, x, y), e = Math.min(Math.min(fx, 1 - fx) * 1.4, Math.min(fy, 1 - fy)) + (b - .5) * .05, g = ss(.015, .06, e), r = hs(i, j, 33), moss = ss(.55, .7, a) * ss(.4, .6, b), crk = at(K, x, y) > .94;
+    set(o, 118, 114, 106, (.42 + r * .28 + b * .4) * (.45 + g * .55)); o.h = g * .7 + b * .35 + f * .14; o.rough = .93 - ss(.6, .75, b) * .35; dirt(o, moss * .7, 40, 48, 26); if (crk) { dirt(o, .7, 16, 15, 13); o.h -= .4; } });
+  make('tread', 512, 1, 1, 4, (u, v, x, y, o) => { // rýhovaný plech
+    const n = 8, tx = u * n, ty = v * n, i = tx | 0, j = ty | 0, fx = tx - i - .5, fy = ty - j - .5, q = (i + j) & 1, p = q ? fx + fy : fx - fy, w = q ? fx - fy : fx + fy, d = ss(.16, .1, Math.abs(p)) * ss(.62, .5, Math.abs(w)), a = at(A, x, y), b = at(B, x, y), f = at(F, x, y), ru = ss(.5, .6, a * .5 + b * .5); set(o, 108, 110, 110, .55 + b * .35 + d * .2); o.metal = .6; o.rough = .42 + f * .2 - d * .12; o.h = d; const k = .5 + f * .7; o.r = mix(o.r, 92 * k, ru * .8); o.g = mix(o.g, 52 * k, ru * .8); o.b = mix(o.b, 28 * k, ru * .8); o.metal *= 1 - ru * .8; o.rough = mix(o.rough, .92, ru * .8); dirt(o, ss(.6, .75, a) * .7, 14, 12, 9); });
   await tick(.6);
   make('floor', 1024, 2.2, 2.2, 5, (u, v, x, y, o) => { // PVC dlaždice s loužemi
     const n = 6, tx = u * n, ty = v * n, i = tx | 0, j = ty | 0, fx = tx - i, fy = ty - j, e = Math.min(fx, 1 - fx, fy, 1 - fy), r = hs(i, j, 3), a = at(A, x, y), b = at(B, x, y), f = at(F, x, y), dk = (i + j) & 1, wet = ss(.5, .6, a), miss = r > .94;

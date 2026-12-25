@@ -3,8 +3,8 @@
 import { C, H, collide, los, solidAt, cellOf, moveBox } from './level.js'; import { audio } from './audio.js';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), W2 = (p, lx, lz) => ({ x: p.x + lx * Math.cos(p.ry) + lz * Math.sin(p.ry), z: p.z - lx * Math.sin(p.ry) + lz * Math.cos(p.ry) });
 export const ACT = ['', 'sit', 'push', 'carry', 'rest'];
-const HIDE = { locker: 'Schovat se do skříně', bed: 'Schovat se pod postel', desk: 'Schovat se pod stůl', optable: 'Schovat se pod operační stůl', tub: 'Lehnout si do vany', drawers: 'Zalézt do chladicího boxu' }, SIT = { chair: 'Sednout si', wheelchair: 'Sednout si na vozík', gurney: 'Lehnout si na lehátko' }, EYE = { chair: 1.14, wheelchair: 1.18, gurney: 1.08 }, OFF = { wheelchair: .74, gurney: 1.32 };
-const HEAR = { listener: 'Za dveřmi něco cvaká.', doll: 'Za dveřmi praská porcelán.', crawler: 'Za dveřmi něco škrábe po stropě.', moth: 'Za dveřmi se něco třepotá.', orderly: 'Za dveřmi někdo těžce dýchá.', shy: 'Za dveřmi někdo popotahuje.' };
+const HIDE = { locker: 'Schovat se do skříně', bed: 'Schovat se pod postel', desk: 'Schovat se pod stůl', optable: 'Schovat se pod operační stůl', workbench: 'Schovat se pod pracovní stůl', sarc: 'Zalézt do sarkofágu', tub: 'Lehnout si do vany', drawers: 'Zalézt do chladicího boxu' }, SIT = { chair: 'Sednout si', wheelchair: 'Sednout si na vozík', gurney: 'Lehnout si na lehátko' }, EYE = { chair: 1.14, wheelchair: 1.18, gurney: 1.08 }, OFF = { wheelchair: .74, gurney: 1.32 };
+const HEAR = { listener: 'Za dveřmi něco cvaká.', doll: 'Za dveřmi praská porcelán.', crawler: 'Za dveřmi něco škrábe po stropě.', moth: 'Za dveřmi se něco třepotá.', orderly: 'Za dveřmi někdo těžce dýchá.', shy: 'Za dveřmi někdo popotahuje.', corpse: 'Za dveřmi se někdo šourá.' };
 export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
   const T = { src: [] }, mine = (k, i) => { const a = G.me?.a; return a && a.k === k && (i === undefined || a.i === i); }, who = (i, ...k) => [...G.players.values()].find(p => p.a && p.a.i === i && k.includes(p.a.k) && p.st !== 'dead'), prop = i => G.L.props[i], use = (i, k, x) => net.act({ a: 'use', i, k, ...x }), snd = (n, o, v = 1, a) => audio.play(n, { x: o.x, y: o.y ?? .7, z: o.z }, v, a);
   const circles = p => p.type === 'gurney' ? [-.62, 0, .62].map(z => ({ ...W2(p, 0, z), r: .3 })) : [{ x: p.x, z: p.z, r: p.type === 'chair' ? .24 : .34 }];
@@ -13,11 +13,13 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
   const free = p => { if (p.moved) return; p.moved = true; const c = cellOf(G.L, p.x, p.z); if (!p.thin) G.L.blocked[c] = 0; if (p.tilt) { p.tilt = false; p.o.children[0].matrix.identity(); p.o.children[0].matrixWorldNeedsUpdate = true; } };
   const bare = p => { p.body = false; if (p.bo) p.bo.visible = false; };
   const place = p => { if (!p.o) return; p.o.position.set(p.x, p.lift || 0, p.z); p.o.rotation.y = p.ry; moveBox(p); };
+  // dvířka skříně, zásuvky nebo box: otevřít a zavřít
+  T.flap = (p, seq, one) => p && G.W?.flap?.(p, seq, one); T.flapHide = i => { const k = G.L.lockers[i]; if (k && (k.k === 'locker' || k.k === 'drawers')) T.flap(prop(k.pi), k.k === 'locker' ? [[.9, 4.5], [0, 3.2]] : [[1, 3], [0, 2.4]]); };
   T.reset = () => { T.src = []; const m = G.me; if (m) { m.a = null; m.ox = m.oz = 0; } for (const p of G.players.values()) p.a = null; };
   T.leave = (quiet) => { const m = G.me, a = m?.a; if (!a) return; const p = prop(a.i); m.a = null; m.ox = m.oz = 0; if (!p) return; if (a.k === 'sit') { const f = p.type === 'gurney' ? [[.72, 0], [-.72, 0], [0, 1.3], [0, -1.3]] : [[0, .62], [.62, 0], [-.62, 0], [0, -.75]]; for (const [x, z] of f) { const o = W2(p, x, z), q = { ...o }; collide(G.L, q, .29); if (D(q, o) < .25 && los(G.L, p.x, p.z, q.x, q.z)) { m.x = q.x; m.z = q.z; break; } } } if (a.k !== 'rest') { if (a.k === 'carry') { p.off = false; p.lift = 0; settle(p); } use(p.i, 'put', { x: +p.x.toFixed(2), z: +p.z.toFixed(2), ry: +p.ry.toFixed(2) }); } if (!quiet) audio.play('cloth', null, .6); };
   const sit = (p) => { const m = G.me; m.a = { k: 'sit', i: p.i }; m.vx = m.vz = 0; m.yaw = p.ry + Math.PI; m.pitch = p.type === 'gurney' ? .35 : 0; T.lastRy = p.ry; m.ct = false; };
-  T.hide = i => { const m = G.me, k = G.L.lockers[i]; m.hid = i; m.fl = false; m.x = k.x; m.z = k.z; m.yaw = k.yaw; m.pitch = k.k === 'tub' ? .3 : 0; m.h = k.ey; m.ct = false; if (k.k === 'tub') net.act({ a: 'noise', x: k.x, z: k.z, r: 6 }); m.vx = m.vz = 0; G.swal = true; T.air = 0; audio.play({ locker: 'locker', drawers: 'locker', tub: 'splash' }[k.k] || 'cloth', k); };
-  T.unhide = () => { const m = G.me, k = G.L.lockers[m.hid]; m.hid = -1; m.x = k.xx; m.z = k.xz; audio.play({ locker: 'locker', drawers: 'locker', tub: 'splash' }[k.k] || 'cloth', m); G.swal = true; };
+  T.hide = i => { const m = G.me, k = G.L.lockers[i]; m.hid = i; m.fl = false; m.x = k.x; m.z = k.z; m.yaw = k.yaw; m.pitch = k.k === 'tub' ? .3 : 0; m.h = k.ey; m.ct = false; if (k.k === 'tub') net.act({ a: 'noise', x: k.x, z: k.z, r: 6 }); m.vx = m.vz = 0; G.swal = true; T.air = 0; T.flapHide(i); audio.play({ locker: 'locker', drawers: 'locker', tub: 'splash', sarc: 'stone' }[k.k] || 'cloth', k); };
+  T.unhide = () => { const m = G.me, k = G.L.lockers[m.hid]; T.flapHide(m.hid); m.hid = -1; m.x = k.xx; m.z = k.xz; audio.play({ locker: 'locker', drawers: 'locker', tub: 'splash', sarc: 'stone' }[k.k] || 'cloth', m); G.swal = true; };
 
   // co nabídnout: c(x, y, z, dosah, text, držení, akce, klíč, druhá možnost na X)
   T.options = c => {
@@ -28,18 +30,23 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
       switch (p.type) {
         case 'locker': put(p.x + f.x * .25, 1.2, p.z + f.z * .25, 1.9, hid); break;
         case 'bed': put(p.x + f.x * .3, .5, p.z + f.z * .3, 2.4, hid, { txt: once && m.hp < m.maxHp ? 'Lehnout si a nabrat síly' : 'Lehnout si', hold: 0, fn: () => { m.a = { k: 'rest', i: p.i }; m.fl = false; m.yaw = p.ry + Math.PI; m.pitch = .5; T.rest = 0; const h = L.lockers[p.hi]; if (h) { m.x = h.xx; m.z = h.xz; } audio.play('cloth'); } }); break;
-        case 'desk': put(p.x + f.x * .3, .6, p.z + f.z * .3, 2.1, hid, loot); break;
+        case 'sarc': put(p.x, .7, p.z, 2.4, hid, null); break;
+        case 'machine': case 'pumpu': put(p.x + f.x * .3, .8, p.z + f.z * .3, 2.3, S(T.src.some(s => s.i === p.i) ? 'Zastavit stroj' : 'Spustit stroj (hluk)', .8, 'tap', 'crank')); break;
+        case 'tank': put(p.x + f.x * .4, 1.2, p.z + f.z * .4, 2, S('Zabušit na kotel (velký hluk)', 0, 'knock')); break;
+        case 'coal': case 'boiler': put(p.x + f.x * .3, .5, p.z + f.z * .3, 2.2, loot, null); break;
+        case 'altar': case 'ossuary': put(p.x + f.x * .2, 1, p.z + f.z * .2, 2.1, loot, null); break;
+        case 'workbench': case 'desk': put(p.x + f.x * .3, .6, p.z + f.z * .3, 2.1, hid, loot); break;
         case 'optable': put(p.x, .75, p.z, 2.4, hid, S('Zhasnout / rozsvítit lampu', 0, 'lamp')); break;
         case 'tub': put(p.x, .5, p.z, 2.3, hid, S('Pustit vodu (hluk)', 0, 'tap')); break;
         case 'drawers': put(p.x + f.x * .35, 1.05, p.z + f.z * .35, 2.2, hid, loot); break;
         case 'cabinet': put(p.x + f.x * .2, 1.2, p.z + f.z * .2, 2, loot, null); break;
         case 'boxes': put(p.x, .4, p.z, 2.1, loot, null); break;
-        case 'shelf': put(p.x + f.x * .2, 1.1, p.z + f.z * .2, 2.1, loot, p.u2 ? null : S('Shodit věci (hluk)', 0, 'spill')); break;
+        case 'rack': case 'shelf': put(p.x + f.x * .2, 1.1, p.z + f.z * .2, 2.1, loot, p.u2 ? null : S('Shodit věci (hluk)', 0, 'spill')); break;
         case 'sink': put(p.x, .95, p.z, 1.9, p.cd > G.t ? null : S('Umýt si obličej', 2.4, 'wash', 'water'), S('Pustit vodu (hluk)', 0, 'tap')); break;
         case 'iv': if (once) put(p.x, 1.4, p.z, 1.9, S('Píchnout si kapačku', 2.5, 'iv', 'cloth')); break;
         case 'barrel': put(p.x, .8, p.z, 1.9, S('Zabušit na sud (velký hluk)', 0, 'knock')); break;
         case 'generator': put(p.x + f.x * .3, .8, p.z + f.z * .3, 2.4, p.cd > G.t ? null : S('Nahodit generátor (velký hluk)', 3, 'gen', 'crank')); break;
-        default: { // židle, vozík, lehátko
+        default: { if (!p.mv) break; // židle, vozík, lehátko
           const rider = who(p.i, 'sit'), pusher = who(p.i, 'push', 'carry'); if (pusher) break; const push = p.type === 'chair' ? { txt: 'Vzít židli', hold: 0, fn: () => use(p.i, 'carry') } : { txt: rider ? 'Tlačit: ' + rider.name : 'Tlačit', hold: 0, fn: () => use(p.i, 'push') };
           if (p.body) put(p.x, .85, p.z, 2.3, once ? S('Odkrýt plachtu', 1.4, 'uncover', 'cloth') : null, push); else if (rider) { if (p.type !== 'chair') put(p.x, .9, p.z, 2.3, push); } else put(p.x, p.type === 'gurney' ? .8 : .6, p.z, 2.2, { txt: p.tilt ? 'Postavit židli a sednout si' : SIT[p.type], hold: 0, fn: () => use(p.i, 'sit') }, push); } }
     }
@@ -50,7 +57,7 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
   T.loadAlt = q => { if (q.a) return null; const w = G.L.props.find(p => p.mv && p.type !== 'chair' && !p.body && D(p, q) < 3 && !who(p.i, 'sit')); return w ? { txt: w.type === 'gurney' ? 'Naložit na lehátko' : 'Naložit na vozík', hold: 1.6, fn: () => use(w.i, 'load', { id: q.id }), snd: 'cloth' } : null; };
   // když už něco držím nebo sedím; door = nabídka dveří před sebou
   T.busy = (door) => { const m = G.me, a = m.a, p = prop(a.i), k = 'a' + a.i; let main, alt = null; if (a.k === 'sit') main = { txt: p.type === 'wheelchair' && !who(p.i, 'push') ? 'Vstát (WSAD: jet)' : 'Vstát', fn: () => T.leave() }; if (a.k === 'rest') main = { txt: 'Vstát', fn: () => T.leave() }; if (a.k === 'push') { main = { txt: 'Pustit', fn: () => T.leave() }; alt = { txt: 'Odstrčit', hold: 0, fn: () => { m.a = null; use(p.i, 'shove', { x: +p.x.toFixed(2), z: +p.z.toFixed(2), ry: +p.ry.toFixed(3) }); } }; }
-    if (a.k === 'carry') { main = { txt: 'Postavit židli', fn: () => T.leave() }; if (door && !door.D.open && !door.D.bar) return { txt: 'Zapřít dveře židlí', hold: .8, fn: () => { m.a = null; use(p.i, 'bar', { d: door.D.i, s: door.D.axis === 0 ? Math.sign(m.x - door.D.wx) : Math.sign(m.z - door.D.wz) }); }, key: k, alt: { ...main, hold: 0 } }; }
+    if (a.k === 'carry') { main = { txt: 'Postavit židli', fn: () => T.leave() }; if (door && !door.D.open && !door.D.bar) return { txt: 'Zapřít dveře židlí', hold: .8, fn: () => { m.a = null; use(p.i, 'bar', { d: door.D.i, side: door.D.axis === 0 ? Math.sign(m.x - door.D.wx) : Math.sign(m.z - door.D.wz) }); }, key: k, alt: { ...main, hold: 0 } }; }
     main.hold = 0; if (door && a.k !== 'rest') return { txt: door.txt, hold: 0, fn: door.fn, key: door.key, alt: main }; return { ...main, key: k, alt }; };
 
   // ───── hostitel
@@ -61,15 +68,15 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
     if (a.k === 'ram') { const d = L.doors[a.d]; if (d?.bar) { G.dir.noise(d.wx, d.wz, 15); net.all({ t: 'use', k: 'smash', d: a.d }); } return; }
     if (!o) return; if (p.a?.i !== o.i && D(p, o) > 5) { if (o.mv && ['put', 'shove', 'bar'].includes(a.k)) net.all({ t: 'use', k: 'put', i: o.i, x: o.x, z: o.z, ry: o.ry }); return; } const busy = o.lock > G.t && o.lockBy !== id, lock = () => { o.lock = G.t + .8; o.lockBy = id; };
     switch (a.k) {
-      case 'sit': if (o.mv && !o.body && !who(a.i, 'sit', 'carry') && !busy) { lock(); all(); } break;
+      case 'sit': if (o.mv && !o.body && !(G.dir.ms[o.dead]?.st >= 5) && !who(a.i, 'sit', 'carry') && !busy) { lock(); all(); } break;
       case 'push': if (o.mv && o.type !== 'chair' && !who(a.i, 'push') && !busy) { lock(); all(); } break;
       case 'carry': if (o.type === 'chair' && !who(a.i, 'sit', 'carry') && !busy) { lock(); all(); } break;
-      case 'load': { const q = G.players.get(a.id); if (o.mv && !o.body && q?.st === 'down' && !who(a.i, 'sit') && D(q, o) < 3.5) all({ id: a.id }); break; }
+      case 'load': { const q = G.players.get(a.id); if (o.mv && !o.body && !(G.dir.ms[o.dead]?.st >= 5) && q?.st === 'down' && !who(a.i, 'sit') && D(q, o) < 3.5) all({ id: a.id }); break; }
       case 'put': if (o.mv && num(a.x) && num(a.z) && num(a.ry)) all({ x: a.x, z: a.z, ry: a.ry }); break;
       case 'shove': if (o.mv && num(a.x) && num(a.z) && num(a.ry)) { n(9); all({ x: a.x, z: a.z, ry: a.ry }); } break;
-      case 'bar': { const d = L.doors[a.d]; if (o.type === 'chair' && d && !d.open && !d.bar) { G.dir.noise(d.wx, d.wz, 5); all({ d: a.d, s: a.s < 0 ? -1 : 1 }); } else all({ k: 'put', x: p.x, z: p.z, ry: o.ry }); break; }
+      case 'bar': { const d = L.doors[a.d]; if (o.type === 'chair' && d && !d.open && !d.bar) { G.dir.noise(d.wx, d.wz, 5); all({ d: a.d, side: a.side < 0 ? -1 : 1 }); } else all({ k: 'put', x: p.x, z: p.z, ry: o.ry }); break; }
       case 'search': if (o.u) return; n(3.5); all({ v: roll() }); break;
-      case 'uncover': { if (o.u) return; const v = Math.random() < .55 ? ['battery', 'medkit', 'flare'][Math.random() * 3 | 0] : 'gone'; all({ v }); if (v === 'gone') for (const m of G.dir.ms) if (m.type === 'guest' && m.st === 5) m.tm = Math.min(m.tm, 5); break; }
+      case 'uncover': { if (o.u) return; if (o.dead !== undefined) { all({ v: 'corpse' }); break; } const v = Math.random() < .55 ? ['battery', 'medkit', 'flare'][Math.random() * 3 | 0] : 'gone'; all({ v }); if (v === 'gone') for (const m of G.dir.ms) if (m.type === 'guest' && m.st === 5) m.tm = Math.min(m.tm, 5); break; }
       case 'rested': case 'iv': if (!o.u) all(); break;
       case 'spill': if (!o.u2) { n(15); all(); } break;
       case 'knock': n(16); all(); break;
@@ -90,19 +97,19 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
       case 'load': free(p); snd('cloth', p); { const t = G.players.get(e.id); if (e.id === net.id) { if (me.st === 'down') { sit(p); msg('Vezou tě. Krvácíš pomaleji.', 3); } } else if (t) t.a = { k: 'sit', i: e.i }; } break;
       case 'push': case 'carry': unb(); free(p); p.v = 0; snd(e.k === 'carry' ? 'wood' : 'wheel', p, .8); if (e.k === 'carry') p.off = true; if (my && me.st === 'ok') { me.a = { k: e.k, i: e.i, b: 0 }; me.ct = false; } else if (q) q.a = { k: e.k, i: e.i }; break;
       case 'put': free(p); p.v = 0; if (!(my && me.a?.i === e.i)) set(); if (!my && q?.a?.i === e.i) q.a = null; settle(p); place(p); if (p.type === 'chair') snd('wood', p, .7); break;
-      case 'shove': free(p); set(); p.v = e.v || 5.2; p.dir = e.d ?? p.ry; p.hits = {}; if (!my && q) q.a = null; snd('wheel', p, 1.2); break;
-      case 'bar': free(p); p.off = false; p.lift = 0; p.v = 0; if (q && !my) q.a = null; { const ax = d.axis === 0; p.x = d.wx + (ax ? e.s * .36 : 0); p.z = d.wz + (ax ? 0 : e.s * .36); p.ry = Math.atan2(ax ? e.s : 0, ax ? 0 : e.s); d.bar = p; place(p); snd('wood', p, 1.3); if (my) toast('Dveře jsou zapřené'); } break;
+      case 'shove': free(p); set(); p.v = e.v || 5.2; p.dir = e.d ?? p.ry; p.hits = {}; p.gh = !!e.g; if (!my && q) q.a = null; snd('wheel', p, 1.2); if (e.g && D(p, me) < 8) G.fear = Math.max(G.fear, .5); break;
+      case 'bar': free(p); p.off = false; p.lift = 0; p.v = 0; if (q && !my) q.a = null; { const ax = d.axis === 0; p.x = d.wx + (ax ? e.side * .36 : 0); p.z = d.wz + (ax ? 0 : e.side * .36); p.ry = Math.atan2(ax ? e.side : 0, ax ? 0 : e.side); d.bar = p; place(p); snd('wood', p, 1.3); if (my) toast('Dveře jsou zapřené'); } break;
       case 'unbar': if (d?.bar) { snd('wood', d.bar); T.clear(d, .75); } break;
       case 'thud': if (d) audio.play('slam', { x: d.wx, y: 1, z: d.wz }, .55); break;
       case 'smash': if (d?.bar) { snd('crash', d.bar, 1.1); T.clear(d, 1.3); } break;
       case 'bonk': snd('crash', p, 1.2); break;
-      case 'search': case 'uncover': p.u = 1; if (e.k === 'uncover') bare(p); if (e.v === 'gone') { snd('groan', p, .5); if (my) { audio.play('whisper', null, 1); G.fear = 1; msg('Pod plachtou je jen otisk těla. Ještě teplý.', 4); } } else if (e.v === 'rat') { snd('locker', p, .5); snd('ratSqueak', p, 1.6); G.pets?.burst(p); if (my) G.fear = .9; } else if (e.v) { snd('pick', p, .8); if (my) { toast('Našel jsi ' + NAME[e.v]); take(e.v); } } else if (my) toast('Nic tu není'); break;
+      case 'search': case 'uncover': p.u = 1; if (e.k === 'uncover') bare(p); else { const c = p.type; if (c === 'cabinet') T.flap(p, [[.8, 2.6]]); if (c === 'desk') T.flap(p, [[.7, 3], [0, -.5], [.15, 2]]); if (c === 'drawers') T.flap(p, [[1, 1.6], [0, -1.2], [0, 1.6]]); } if (e.v === 'corpse') { if (my) { audio.play('sting', null, .8); G.fear = 1; msg('Leží tu mrtvý. Právě otevřel oči.', 4); } } else if (e.v === 'gone') { snd('groan', p, .5); if (my) { audio.play('whisper', null, 1); G.fear = 1; msg('Pod plachtou je jen otisk těla. Ještě teplý.', 4); } } else if (e.v === 'rat') { snd('locker', p, .5); snd('ratSqueak', p, 1.6); G.pets?.burst(p); if (my) G.fear = .9; } else if (e.v) { snd('pick', p, .8); if (my) { toast('Našel jsi ' + NAME[e.v]); take(e.v); } } else if (my) toast('Nic tu není'); break;
       case 'rested': p.u = 1; if (my) { heal(); toast('Nabral jsi síly'); } break;
       case 'iv': p.u = 1; snd('pick', p, .6); if (my) { me.boost = 14; me.sta = 100; audio.play('heal'); msg('Srdce buší. Chvíli poběžíš skoro bez únavy.', 3.5); } break;
       case 'spill': p.u2 = 1; snd('crash', p, 1.2); snd('glass', p, 1); snd('knock', p, .8); break;
       case 'knock': snd('knock', p, 1.3); break;
       case 'wash': p.cd = G.t + 45; if (my) { me.sta = 100; me.ex = 0; G.fear = 0; me.washT = G.t + 40; msg('Studená voda tě probrala. Můra a Návštěva o tebe chvíli nestojí.', 4.5); } break;
-      case 'tap': { const s = T.src.findIndex(s => s.i === e.i); if (s >= 0) { T.src.splice(s, 1); snd('click', p, .8); } else T.src.push({ i: e.i, x: p.x, y: .9, z: p.z, r: 11, until: G.t + 30, k: 'water', every: 2.4, nt: 0, st: 0 }); break; }
+      case 'tap': { const s = T.src.findIndex(s => s.i === e.i); if (s >= 0) { T.src.splice(s, 1); snd('click', p, .8); } else { const mc = p.type === 'machine' || p.type === 'pumpu'; T.src.push({ i: e.i, x: p.x, y: .9, z: p.z, r: e.g ? 0 : mc ? 15 : 11, until: G.t + (e.g ? 9 : 30), k: mc ? 'engine' : 'water', every: mc ? 2.6 : 2.4, nt: 0, st: 0 }); if (mc) snd('lever', p); } break; }
       case 'gen': p.cd = G.t + 120; snd('bang', p, .8); T.src.push({ i: e.i, x: p.x, y: .8, z: p.z, r: 15, until: G.t + 50, k: 'engine', every: 2.6, nt: 0, st: 0 }); for (const l of L.lamps) if (Math.hypot(l.x - p.x, l.z - p.z) < 22) l.gen = G.t + 50; if (my) msg('Světla naskočila. Dlouho to nevydrží a je to slyšet.', 4); break;
       case 'lamp': { let b = null, bd = 5; for (const l of L.lamps) { const x = Math.hypot(l.x - p.x, l.z - p.z); if (x < bd) { bd = x; b = l; } } snd('click', p, 1.4); if (!b) break; if (L.mod === 'blackout' && !(b.gen > G.t)) { if (my) toast('Nejde proud'); break; } b.on = !b.on; if (b.on && b.flick > .4) b.flick = .25; break; }
     }
@@ -135,19 +142,19 @@ export function makeThings({ G, net, keys, toast, msg, take, heal, PERK }) {
     for (const p of L.mov) {
       const x0 = p.x, z0 = p.z, c = p.type === 'chair' ? who(p.i, 'carry') : null; if (c && !c.me) { p.off = true; p.lift = .42; p.x = c.x - Math.sin(c.yaw) * .5; p.z = c.z - Math.cos(c.yaw) * .5; p.ry = c.yaw; } else if (p.off && !c && !(p.lock > G.t) && !mine('carry', p.i)) { if ((p.lost = (p.lost || 0) + dt) > 1) { p.off = false; p.lift = 0; p.lost = 0; } } else p.lost = 0;
       if (p.t && !mine('push', p.i) && !(mine('sit', p.i) && p.own)) { const k = Math.min(1, dt * 12); if (Math.hypot(p.t[0] - p.x, p.t[1] - p.z) > 3) { p.x = p.t[0]; p.z = p.t[1]; } p.x += (p.t[0] - p.x) * k; p.z += (p.t[1] - p.z) * k; p.ry += ang(p.t[2] - p.ry) * k; if (Math.hypot(p.t[0] - p.x, p.t[1] - p.z) < .01) p.t = null; }
-      if (p.v > 0) { const s = p.v * dt; p.x += Math.sin(p.dir) * s; p.z += Math.cos(p.dir) * s; const b = settle(p); p.v -= dt * (1.1 + p.v * .28); if (b > s * .55) { if (p.v > 1.2) { snd('crash', p, clamp(p.v / 4, .3, 1.2)); if (G.host) G.dir.noise(p.x, p.z, 15); } p.v = 0; }
-        if (G.host) { if ((p.nt = (p.nt || 0) - dt) < 0) { p.nt = .4; G.dir.noise(p.x, p.z, 10); } if (p.v > 1.5) for (const m of G.dir.ms) if (!p.hits[m.id] && !['moth', 'doll', 'guest'].includes(m.type) && !m.up && circles(p).some(c => Math.hypot(c.x - m.x, c.z - m.z) < c.r + .45)) { p.hits[m.id] = 1; m.stun = 3; m.x += Math.sin(p.dir) * .3; m.z += Math.cos(p.dir) * .3; collide(L, m, .3); p.v *= .4; net.all({ t: 'use', k: 'bonk', i: p.i }); } }
+      if (p.v > 0) { const s = p.v * dt; p.x += Math.sin(p.dir) * s; p.z += Math.cos(p.dir) * s; const b = settle(p); p.v -= dt * (1.1 + p.v * .28); if (b > s * .55) { if (p.v > 1.2) { snd('crash', p, clamp(p.v / 4, .3, 1.2)); if (G.host && !p.gh) G.dir.noise(p.x, p.z, 15); } p.v = 0; }
+        if (G.host) { if (!p.gh && (p.nt = (p.nt || 0) - dt) < 0) { p.nt = .4; G.dir.noise(p.x, p.z, 10); } if (p.v > 1.5 && !p.gh) for (const m of G.dir.ms) if (!p.hits[m.id] && m.st < 5 && !['moth', 'doll', 'guest'].includes(m.type) && !m.up && circles(p).some(c => Math.hypot(c.x - m.x, c.z - m.z) < c.r + .45)) { p.hits[m.id] = 1; m.stun = 3; m.x += Math.sin(p.dir) * .3; m.z += Math.cos(p.dir) * .3; collide(L, m, .3); p.v *= .4; net.all({ t: 'use', k: 'bonk', i: p.i }); } }
         if (p.v <= .15) { p.v = 0; if (G.host) net.all({ t: 'use', k: 'put', i: p.i, x: +p.x.toFixed(2), z: +p.z.toFixed(2), ry: +p.ry.toFixed(3) }); } }
       if (G.host && p.moved && !p.v && !p.off && !(p.lock > G.t) && !who(p.i, 'sit', 'push', 'carry') && !L.doors.some(d => d.bar === p)) { const m = G.dir.ms.find(m => ['listener', 'orderly', 'crawler'].includes(m.type) && !m.up && circles(p).some(c => Math.hypot(c.x - m.x, c.z - m.z) < c.r + .3)); if (m) { p.lock = G.t + 1.2; net.all({ t: 'use', k: 'shove', i: p.i, x: +p.x.toFixed(2), z: +p.z.toFixed(2), ry: +p.ry.toFixed(3), v: 2.4, d: Math.atan2(p.x - m.x, p.z - m.z) }); } }
       const mv = Math.hypot(p.x - x0, p.z - z0); if (p.moved) { place(p); if (p.type !== 'chair' && mv > 0 && mv < 1 && (p.sd = (p.sd || 0) + mv) > .75) { p.sd = 0; snd('wheel', { x: p.x, y: .2, z: p.z }, clamp(mv / dt / 3.2, .35, 1)); } }
     }
     for (const q of G.players.values()) if (!q.me) { const p = q.a && prop(q.a.i), o = p && (q.a.k === 'rest' ? W2(p, 0, -.72) : q.a.k === 'sit' ? W2(p, 0, p.type === 'gurney' ? -.55 : -.02) : null); q.ox = o ? o.x - q.x : 0; q.oz = o ? o.z - q.z : 0; }
     if (mine('sit')) { const p = prop(me.a.i); me.x = p.x; me.z = p.z; me.yaw += ang(p.ry - (T.lastRy ?? p.ry)); T.lastRy = p.ry; const b = p.ry + Math.PI; me.yaw = b + clamp(ang(me.yaw - b), -2.1, 2.1); if (me.st === 'ok') me.pitch = clamp(me.pitch, -1.1, 1.4); const o = W2(p, 0, p.type === 'gurney' ? -.55 : -.02); me.ox = o.x - p.x; me.oz = o.z - p.z; me.h += ((me.st === 'down' ? EYE[p.type] - .12 : EYE[p.type]) - me.h) * Math.min(1, dt * 7); }
-    T.src = T.src.filter(s => { if (s.until < G.t) return false; if ((s.nt -= dt) < 0) { s.nt = .35; if (G.host) G.dir.noise(s.x, s.z, s.r); } if ((s.st -= dt) < 0) { s.st = s.every; if (D(s, me) < 26) audio.play(s.k, s, 1); } return true; });
+    T.src = T.src.filter(s => { if (s.until < G.t) return false; if ((s.nt -= dt) < 0) { s.nt = .35; if (G.host && s.r) G.dir.noise(s.x, s.z, s.r); } if ((s.st -= dt) < 0) { s.st = s.every; if (D(s, me) < 26) audio.play(s.k, s, 1); } return true; });
     // v chladicím boxu dochází vzduch
     if (me.hid >= 0 && L.lockers[me.hid].k === 'drawers') { T.air = (T.air || 0) + dt; if (T.air > 14 && !T.warn) { T.warn = 1; toast('Dochází ti vzduch'); } if (T.air > 24) { T.unhide(); G.swal = false; me.sta = 0; me.ex = 1; if (G.host) G.dir.noise(me.x, me.z, 9); else net.act({ a: 'noise', x: me.x, z: me.z, r: 9 }); toast('Musel ses nadechnout'); } } else { T.air = 0; T.warn = 0; }
   };
   // poloha a držení těla spoluhráče
   T.pose = (q, m) => { m.sit = 0; const h = q.hid >= 0 ? G.L.lockers[q.hid] : null; if (h?.k === 'tub') { const p = prop(h.pi), o = W2(p, -1.05, 0); m.position.set(o.x, .66, o.z); m.rotation.y = p.ry - Math.PI / 2; m.dn = m.cr = true; return; } const p = q.a && prop(q.a.i); if (!p) return; if (q.a.k === 'rest' || (q.a.k === 'sit' && p.type === 'gurney')) { const o = W2(p, 0, .84); m.position.set(o.x, p.type === 'bed' ? .62 : .8, o.z); m.rotation.y = p.ry; m.dn = true; } else if (q.a.k === 'sit') { const o = W2(p, 0, .1); m.position.set(o.x, -.36, o.z); m.rotation.y = p.ry; m.dn = false; m.sit = 1; m.cr = false; } else if (q.a.k === 'push') m.sit = 2; };
-  T.who = who; T.prop = prop; return T;
+  T.bare = bare; T.who = who; T.prop = prop; return T;
 }
