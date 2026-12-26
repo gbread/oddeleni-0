@@ -186,7 +186,7 @@ export function glimpse(L, e, x, z, r) {
   for (let i = -14; i <= 14; i++) { const o = i / 14 * r, px = dx + nx * o, pz = dz + nz * o; let a = Math.atan2(-px, -pz) - e.yaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a < va && los(L, e.x, e.z, e.x + px, e.z + pz, true)) return true; } return false; }
 // Porcelán vidí hráč, když je kus těla v obraze a není úplná tma. Zblízka jde obrys tušit vždycky.
 export function dollSeen(L, p, all, glow, x, z, r, yaw) {
-  if (p.st === 'dead') return false; const k = p.hid >= 0 && L.lockers[p.hid], es = [k ? { x: k.ex, z: k.ez, yaw: p.yaw, va: p.va } : p.ox || p.oz ? { x: p.x + p.ox, z: p.z + p.oz, yaw: p.yaw, va: p.va } : p]; if (!p.me && !k && p.tx !== undefined) es.push({ x: p.tx, z: p.tz, yaw: p.tyaw ?? p.yaw, va: p.va });
+  if (p.st === 'dead' || p.blind) return false; const k = p.hid >= 0 && L.lockers[p.hid], es = [k ? { x: k.ex, z: k.ez, yaw: p.yaw, va: p.va } : p.ox || p.oz ? { x: p.x + p.ox, z: p.z + p.oz, yaw: p.yaw, va: p.va } : p]; if (!p.me && !k && p.tx !== undefined) es.push({ x: p.tx, z: p.tz, yaw: p.tyaw ?? p.yaw, va: p.va });
   const hx = x + Math.sin(yaw) * .7, hz = z + Math.cos(yaw) * .7; for (const e of es) { if (!glimpse(L, e, x, z, r) && !glimpse(L, e, hx, hz, .2)) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < 8.5 || p.fl || glow?.(x, z) || glow?.(e.x, e.z) || all.some(q => q.fl && q.st === 'ok' && Math.hypot(q.x - x, q.z - z) < 22)) return true; } return false; }
 // Dopadá na postavu kužel něčí baterky? (s malou rezervou kvůli zpoždění ruky i sítě)
 export function beamOn(L, ps, x, z, r = .3) {
