@@ -24,4 +24,7 @@ export function pose(k) {
 }
 // oční víčka: 1 = zavřeno
 export function lids(t) { const p = [[.7, 0], [.95, 1], [2.15, 1], [2.55, .3], [2.75, .35], [2.9, 1], [3.3, .1], [3.6, .05], [3.72, .85], [3.95, 0]]; for (let i = 1; i < p.length; i++) if (t < p[i][0]) return lerp(p[i - 1][1], p[i][1], clamp((t - p[i - 1][0]) / (p[i][0] - p[i - 1][0]), 0, 1)); return 0; }
+// sežrání: přitáhne tě, otevře pusu, nacpe tě dovnitř; DEAD = okamžik konce
+export const EAT = { DEAD: 2.8, END: 3.4 };
+export const eatPose = t => ({ l: 0, u: 0, s: 1, c: 0, y: 0, back: 0, eye: 1.6, pull: ss(0, .5, t), up: ss(.25, .8, t), maw: ss(.5, 1.6, t), in: ss(1.7, 2.45, t) });
 export const blind = t => t > .9 && t < 2.3;

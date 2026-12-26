@@ -1,7 +1,7 @@
 // Spojení hráčů napřímo (WebRTC). Veřejný broker PeerJS slouží jen k seznámení podle kódu; hra i hlas pak jdou mezi hráči.
 // Hostitel drží pořadí hráčů. Když odejde, převezme hru další v pořadí a znovu obsadí kód místnosti.
 import { Peer } from 'peerjs';
-const PRE = 'oddeleni0-', MAX = 4, ABC = 'ABCDEFGHJKLMNPRSTUVXYZ', clean = n => String(n ?? '').slice(0, 14) || 'Hráč';
+const PRE = 'oddeleni0-', ABC = 'ABCDEFGHJKLMNPRSTUVXYZ', clean = n => String(n ?? '').slice(0, 14) || 'Hráč';
 const mkCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), v => ABC[v % ABC.length]).join('');
 export const rtc = { peer: null, door: null, id: null, host: null, code: '', name: '', order: [], names: {}, conns: new Map(), last: new Map(), calls: new Map(), wait: new Map(), on: {}, stream: () => null };
 const ERR = { 'peer-unavailable': 'Místnost s tímhle kódem neexistuje.', network: 'Nejde se spojit se seznamovacím serverem. Zkontroluj internet.', 'browser-incompatible': 'Prohlížeč neumí WebRTC.', 'server-error': 'Seznamovací server neodpovídá, zkus to za chvíli.' };
@@ -30,7 +30,7 @@ async function reclaim(code) { for (let i = 0; i < 8 && rtc.peer && rtc.code ===
 function listen(p) {
   p.on('connection', c => c.on('open', () => {
     const md = c.metadata || {}; if (md.join) { // nový hráč klepe u hostitele
-      if (!isHost() || rtc.order.length >= MAX) { c.send({ s: 'err', msg: rtc.order.length >= MAX ? 'Místnost je plná.' : 'Místnost už neexistuje.' }); setTimeout(() => c.close(), 600); return; }
+      if (!isHost()) { c.send({ s: 'err', msg: 'Místnost už neexistuje.' }); setTimeout(() => c.close(), 600); return; }
       const id = c.peer; if (rtc.order.includes(id)) return c.close(); const nm = clean(md.name); wire(c, id); c.send({ s: 'joined', host: rtc.id, peers: rtc.order.map(i => ({ id: i, name: rtc.names[i] })) }); rtc.send({ s: 'peer', id, name: nm }); rtc.order.push(id); rtc.names[id] = nm; rtc.on.peer(id, nm);
     } else if (!rtc.conns.has(c.peer)) wire(c, c.peer); }));
   p.on('call', k => rtc.order.includes(k.peer) ? take(k) : rtc.wait.set(k.peer, k));
