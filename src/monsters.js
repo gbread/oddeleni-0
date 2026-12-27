@@ -53,10 +53,19 @@ export class Director {
     this.time += dt; this.ps = players; const L = this.L, act = players.filter(p => p.st === 'ok' && !p.ko), vis = act.filter(p => p.hid < 0); for (const p of vis) if (p.n > .5) this.noise(p.x, p.z, p.n); for (const p of act) if (p.hid >= 0 && p.n > .5) this.noise(p.x, p.z, p.n);
     const grace = this.time < 14 && !this.alarm;
     if (L.shut) for (const m of this.ms) m.was = [m.x, m.z];
-    for (const m of this.ms) { m.cool -= dt; m.t += dt; if (m.lay > 0) { this.lay(m, dt); continue; } if (m.stun > 0) { m.stun -= dt; continue; } if (grace) continue; if (m.type === 'shy' || m.type === 'guest' || m.type === 'corpse') { this[m.type](m, dt, vis); continue; } if (m.type === 'doll' && (m.sn = this.watched(m.x, m.z, .42, m.yaw)) && m.st === 3) { if (m.cool <= 0) { m.st = 0; m.goal = null; } continue; } if (m.st === 3) { this.retreat(m, m.type === 'moth' ? 3 : 4.6, dt); continue; } if (this.alarm && !m.al) { m.al = 1; m.goal = { x: L.elev.x + (Math.random() - .5) * 2, z: L.elev.z + C * 2 }; m.path = null; } this[m.type](m, dt, vis, flares, act); }
+    for (const m of this.ms) { m.cool -= dt; m.t += dt; if (m.lay > 0) { this.lay(m, dt); continue; } if (m.stun > 0) { m.stun -= dt; continue; } if (grace) continue; if (this.rush && this.storm(m, dt, vis)) continue; if (m.type === 'shy' || m.type === 'guest' || m.type === 'corpse') { this[m.type](m, dt, vis); continue; } if (m.type === 'doll' && (m.sn = this.watched(m.x, m.z, .42, m.yaw)) && m.st === 3) { if (m.cool <= 0) { m.st = 0; m.goal = null; } continue; } if (m.st === 3) { this.retreat(m, m.type === 'moth' ? 3 : 4.6, dt); continue; } if (this.alarm && !m.al) { m.al = 1; m.goal = { x: L.elev.x + (Math.random() - .5) * 2, z: L.elev.z + C * 2 }; m.path = null; } this[m.type](m, dt, vis, flares, act); }
     // zavřenými dveřmi výtahu nikdo neprojde
     if (L.shut) for (const m of this.ms) if (m.was && (L.g[cellOf(L, ...m.was)] === ELEV) !== (L.g[cellOf(L, m.x, m.z)] === ELEV)) { [m.x, m.z] = m.was; m.path = null; }
     this.noises.length = 0;
+  }
+  // dveře výtahu se zavírají: všichni se k nim rozběhnou. Kdo už někoho honí, honí dál; do kabiny sami nevběhnou.
+  storm(m, dt, vis) {
+    if (m.type === 'guest') { if (m.st < 2) { const [p] = this.near(m, vis); if (p) { m.st = 2; m.t = 0; m.lost = 0; m.tg = p.id; } } return false; }
+    const v = { listener: 4.8, crawler: 5, orderly: 4.3, moth: 3.6, doll: 3.8, shy: 4.9 }[m.type]; if (!v || m.st === 8 || m.st === 9 || m.st === 2 && !m.ru) return false;
+    const L = this.L; if (!m.ru) { m.ru = 1; m.t = 0; m.path = null; m.rp = 0; m.catch = 0; m.up = 0; m.hot = false; m.tag = { x: L.elev.x + (m.id % 3 - 1) * .55, z: L.elev.z + C / 2 + 1.05 + (m.id / 3 | 0) * .55 }; if (m.type !== 'doll') this.api.ev('rush', m); }
+    if (m.type === 'doll' && this.watched(m.x, m.z, .42, m.yaw)) { m.st = 4; return true; } m.st = m.type === 'shy' ? 3 : 2; if (m.t < .2 + m.id * .07) return true;
+    if (D(m, m.tag) < .1 || this.go(m, m.tag, v, dt)) { if (m.type !== 'doll') this.face(m, L.elev.x, L.elev.z, dt, 9); }
+    if (m.type !== 'shy') { const [p, d] = this.near(m, vis.filter(p => L.g[cellOf(L, p.x, p.z)] !== ELEV)); if (p && m.cool < 0 && d < 1.2 && los(L, m.x, m.z, p.x, p.z)) { this.hit(m, p); m.ru = 0; } } return true;
   }
   wander(m, sp, dt, near, pause = 3) { if (m.wait > 0) { m.wait -= dt; return; } if (!m.goal) m.goal = this.roam(m, near); if (this.go(m, m.goal, sp, dt)) { m.goal = null; m.path = null; m.wait = Math.random() * pause; } }
   // komu a čím hlasem příšera zavolá: posluchač musí být blízko, napodobený hráč daleko od něj
