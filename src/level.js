@@ -39,6 +39,7 @@ export const THEMES = {
 export const KINDS = ['listener', 'doll', 'crawler', 'moth', 'orderly'];
 
 export const themeOf = (run, floor) => { const R = rng(hash(run | 0, 4242)), a = Object.keys(THEMES); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a[(floor - 1) % a.length]; };
+// první patro má vždy jedinou příšeru (a neškodného nebožtíka), ať hraje kdokoli
 // solo = hraje jen jeden: v prvním patře jediná příšera, v každém dalším o jednu víc (i s Miminem a Návštěvou)
 export function genLevel(seed, floor, night, run = seed, solo = false) {
   for (let k = 0; k < 40; k++) { const L = attempt(hash(seed, k), floor, night, themeOf(run, floor), solo); if (L) return L; }
@@ -135,9 +136,9 @@ function attempt(seed, floor, night, tk, solo) {
   // kosti u zdí
   for (let i = 0; i < TH.bones + ri(0, 2); i++) { const [x, y] = R() < .4 ? pick(corr) : (r => [ri(r.x, r.x + r.w - 1), ri(r.y, r.y + r.h - 1)])(pick(rooms.slice(1))), c = id(x, y), ds = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])); if (used.has(c) || L.blocked[c] || !ds.length) continue; used.add(c); const d = pick(ds); L.bones.push({ x: (x + .5) * C + DIRS[d][0] * .72, z: (y + .5) * C + DIRS[d][1] * .72, a: R() * 6.28, s: ri(0, 1e6) }); }
   // příšery
-  const cnt = Math.min((solo ? 0 : 1) + floor + (night > 1 ? 1 : 0), 7), bag = shuffle(KINDS.slice()); if (solo) bag.splice(1, 9, ...shuffle([...bag.slice(1), 'shy', 'guest'])); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: bag[i] && (solo || i < 5) ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
+  const cnt = floor === 1 ? 1 : Math.min((solo ? 0 : 1) + floor + (night > 1 ? 1 : 0), 7), bag = shuffle(KINDS.slice()); if (solo) bag.splice(1, 9, ...shuffle([...bag.slice(1), 'shy', 'guest'])); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: bag[i] && (solo || i < 5) ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
   // neškodní: Plašan utíká, Návštěva jen stojí a kouká
-  if (!solo) { for (let i = 0; i < 1 + (floor > 2); i++) { const r = pick(rooms.slice(1)); L.spawns.push({ type: 'shy', x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); } L.spawns.push({ type: 'guest', x: (far[0].x + (far[0].w >> 1) + .5) * C, z: (far[0].y + (far[0].h >> 1) + .5) * C }); }
+  if (!solo && floor > 1) { for (let i = 0; i < 1 + (floor > 2); i++) { const r = pick(rooms.slice(1)); L.spawns.push({ type: 'shy', x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); } L.spawns.push({ type: 'guest', x: (far[0].x + (far[0].w >> 1) + .5) * C, z: (far[0].y + (far[0].h >> 1) + .5) * C }); }
   { const gs = L.mov.filter(p => p.type === 'gurney' && route(L, elev.x, elev.z, p.x, p.z)), b = gs.find(p => p.body) || gs[0]; if (b) { b.body = true; b.dead = L.spawns.length; L.spawns.push({ type: 'corpse', x: b.x, z: b.z, pi: b.i }); } else return null; }
   return L;
 }

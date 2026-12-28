@@ -1,14 +1,20 @@
 // Hlas spoluhráčů podle vzdálenosti + krátké úryvky v paměti, které pak přehrávají příšery.
 import { audio } from './audio.js';
 export const RANGE = 16; const FULL = 1.8, KEEP = 10;
-let ctx, dest, mic, micGain, an, buf, worklet; const V = new Map();
-export const voice = { state: 'none', level: 0, on: true, vol: 1, record: false };
+let want = false, asking = null, ctx, dest, mic, src, micGain, an, buf, worklet; const V = new Map();
+export const voice = { dev: '', state: 'none', level: 0, on: true, vol: 1, record: false };
 const code = `registerProcessor('cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice());this.n=0}}return true}})`;
-voice.setup = () => { if (ctx) return; audio.init(); ctx = audio.ctx(); dest = ctx.createMediaStreamDestination(); micGain = ctx.createGain(); micGain.connect(dest); worklet = ctx.audioWorklet?.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => true, () => false) || Promise.resolve(false); };
+voice.setup = () => { if (ctx) return; audio.init(); ctx = audio.ctx(); dest = ctx.createMediaStreamDestination(); micGain = ctx.createGain(); micGain.connect(dest); ctx.addEventListener('statechange', () => { if (ctx.state !== 'running') ctx.resume().catch(() => { }); }); navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (want && !mic) voice.enable(); }); worklet = ctx.audioWorklet?.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => true, () => false) || Promise.resolve(false); };
 // vždy existuje (bez mikrofonu ticho), takže se spojení nemusí při zapnutí mikrofonu vyjednávat znovu
 voice.stream = () => { voice.setup(); return dest.stream; };
-voice.enable = async () => { voice.setup(); if (mic) return true; try { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); mic = s; const q = ctx.createMediaStreamSource(s); an = ctx.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(1024); q.connect(micGain); q.connect(an); voice.state = 'ok'; return true; } catch (e) { voice.state = navigator.mediaDevices ? 'denied' : 'insecure'; return false; } };
-voice.stopMic = () => { mic?.getTracks().forEach(t => t.stop()); mic = null; an = null; voice.state = 'none'; voice.level = 0; };
+// když mikrofon za hry zmizí (vytažená sluchátka), zkusí se vzít jiný
+voice.enable = () => asking ||= ask().finally(() => { asking = null; });
+const ask = async () => { voice.setup(); want = true; if (mic) return true; try { const get = d => navigator.mediaDevices.getUserMedia({ audio: { ...d, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), s = await (voice.dev ? get({ deviceId: { exact: voice.dev } }).catch(e => { if (e.name === 'NotAllowedError') throw e; return get(); }) : get()); if (!want) { s.getTracks().forEach(t => t.stop()); return false; } mic = s; const q = src = ctx.createMediaStreamSource(s); s.getAudioTracks()[0].onended = () => { if (mic !== s) return; voice.stopMic(); voice.enable(); }; an = ctx.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(1024); q.connect(micGain); q.connect(an); voice.state = 'ok'; return true; } catch (e) { voice.state = navigator.mediaDevices ? 'denied' : 'insecure'; return false; } };
+voice.stopMic = () => { want = false; mic?.getTracks().forEach(t => t.stop()); src?.disconnect(); src = null; mic = null; an = null; voice.state = 'none'; voice.level = 0; };
+// seznam mikrofonů (názvy prohlížeč ukáže až po povolení) a přepnutí na jiný
+voice.list = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'communications').map(d => [d.deviceId, d.label || 'Mikrofon']); } catch { return []; } };
+voice.using = () => mic?.getAudioTracks()[0]?.getSettings().deviceId || '';
+voice.pick = async id => { voice.dev = id; if (asking) await asking; if (mic) voice.stopMic(); return voice.enable(); };
 voice.attach = async (id, stream) => {
   voice.setup(); voice.detach(id); const el = new Audio(); el.srcObject = stream; el.muted = true; el.play().catch(() => { }); // Chrome jinak vzdálený zvuk do WebAudia nepustí
   const s = ctx.createMediaStreamSource(stream), g = ctx.createGain(), l = ctx.createBiquadFilter(), p = ctx.createPanner(), w = ctx.createGain(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; g.gain.value = 0; w.gain.value = .22; l.frequency.value = 15000; s.connect(l).connect(g).connect(p).connect(audio.out()); p.connect(w).connect(audio.rev());
