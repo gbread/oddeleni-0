@@ -3,7 +3,7 @@
 import { Peer, util } from 'peerjs';
 const PRE = 'oddeleni0-', ABC = 'ABCDEFGHJKLMNPRSTUVXYZ', clean = n => String(n ?? '').slice(0, 14) || 'Hráč';
 const mkCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), v => ABC[v % ABC.length]).join('');
-export const rtc = { peer: null, door: null, id: null, host: null, code: '', name: '', order: [], names: {}, conns: new Map(), last: new Map(), calls: new Map(), wait: new Map(), on: {}, stream: () => null };
+export const rtc = { peer: null, door: null, id: null, host: null, code: '', name: '', order: [], names: {}, conns: new Map(), last: new Map(), calls: new Map(), wait: new Map(), keys: new Map(), key: '', on: {}, stream: () => null };
 const ERR = { 'peer-unavailable': 'Místnost s tímhle kódem neexistuje.', network: 'Nejde se spojit se seznamovacím serverem. Zkontroluj internet.', 'browser-incompatible': 'Prohlížeč neumí WebRTC.', 'server-error': 'Seznamovací server neodpovídá, zkus to za chvíli.' };
 const newPeer = id => new Promise((ok, no) => { const p = id ? new Peer(id) : new Peer(), t = setTimeout(() => { p.destroy(); no({ type: 'network' }); }, 12000); p.once('open', () => { clearTimeout(t); ok(p); }); p.once('error', e => { clearTimeout(t); p.destroy(); no(e); }); });
 const raw = (id, m) => { const c = rtc.conns.get(id); if (c?.open) { try { c.send(m); return true; } catch { } } return false; };
@@ -32,7 +32,7 @@ function listen(p) {
   p.on('connection', c => c.on('open', () => {
     const md = c.metadata || {}; if (md.join) { // nový hráč klepe u hostitele
       if (!isHost()) { c.send({ s: 'err', msg: 'Místnost už neexistuje.' }); setTimeout(() => c.close(), 600); return; }
-      const id = c.peer; if (rtc.order.includes(id)) return c.close(); const nm = clean(md.name); wire(c, id); c.send({ s: 'joined', host: rtc.id, peers: rtc.order.map(i => ({ id: i, name: rtc.names[i] })) }); rtc.send({ s: 'peer', id, name: nm }); rtc.order.push(id); rtc.names[id] = nm; rtc.on.peer(id, nm);
+      const id = c.peer; if (rtc.order.includes(id)) return c.close(); { const k = typeof md.key === 'string' && md.key.length > 8 && md.key, old = k && rtc.order.find(i => i !== rtc.id && rtc.keys.get(i) === k); if (old) { const q = rtc.conns.get(old); gone(old); rtc.send({ s: 'left', id: old }); q?.close(); } if (k) rtc.keys.set(id, k); } const nm = clean(md.name); wire(c, id); c.send({ s: 'joined', host: rtc.id, peers: rtc.order.map(i => ({ id: i, name: rtc.names[i] })) }); rtc.send({ s: 'peer', id, name: nm }); rtc.order.push(id); rtc.names[id] = nm; rtc.on.peer(id, nm);
     } else if (!rtc.conns.has(c.peer)) wire(c, c.peer); }));
 }
 // Hlas: domlouvá se po herním spojení (v nouzi přes hostitele), ne přes veřejný broker. Volá vždy ten, kdo přišel později,
@@ -54,12 +54,12 @@ function begin(p) { rtc.peer = p; rtc.id = p.id; listen(p); p.on('disconnected',
 rtc.create = async name => { rtc.close(); for (let i = 0; ; i++) { const code = mkCode(); try { const p = await newPeer(PRE + code); begin(p); Object.assign(rtc, { code, host: p.id, order: [p.id], names: { [p.id]: clean(name) } }); return; } catch (e) { if (e.type !== 'unavailable-id' || i > 4) throw ERR[e.type] || 'Místnost se nepodařilo založit.'; } } };
 rtc.join = async (code, name) => {
   rtc.close(); let p; try { p = await newPeer(); } catch (e) { throw ERR[e.type] || 'Spojení selhalo.'; } begin(p);
-  try { await new Promise((ok, no) => { const c = p.connect(PRE + code, { reliable: true, serialization: 'json', metadata: { join: 1, name: clean(name) } }), t = setTimeout(() => no('Nepodařilo se spojit napřímo. Některý z routerů to nejspíš blokuje, zkuste jinou síť.'), 15000); p.on('error', e => { if (e.type === 'peer-unavailable') no(ERR[e.type]); });
+  try { await new Promise((ok, no) => { const c = p.connect(PRE + code, { reliable: true, serialization: 'json', metadata: { join: 1, name: clean(name), key: rtc.key } }), t = setTimeout(() => no('Nepodařilo se spojit napřímo. Některý z routerů to nejspíš blokuje, zkuste jinou síť.'), 15000); p.on('error', e => { if (e.type === 'peer-unavailable') no(ERR[e.type]); });
     c.once('data', m => { clearTimeout(t); if (m.s !== 'joined') return no(m.msg ? String(m.msg) : 'Spojení selhalo.'); Object.assign(rtc, { code, host: m.host, order: [...m.peers.map(q => q.id), p.id], names: { [p.id]: clean(name) } }); m.peers.forEach(q => rtc.names[q.id] = clean(q.name)); wire(c, m.host); for (const q of m.peers) if (q.id !== m.host) { const d = p.connect(q.id, { reliable: true, serialization: 'json', metadata: {} }); d.on('open', () => wire(d, q.id)); } ok(); }); }); } catch (e) { rtc.close(); throw e; }
 };
 // novější hráč volá všem, kdo už v místnosti jsou
 rtc.callAll = () => { const me = rtc.order.indexOf(rtc.id), n = performance.now(); for (const id of rtc.order.slice(0, Math.max(0, me))) { const c = rtc.calls.get(id), st = c?.pc.connectionState; if (!c || ['failed', 'closed'].includes(st) || (st === 'disconnected' && n - c.bad > 5000) || (['new', 'connecting'].includes(st) && n - c.t > Math.min(40000, 8000 + 4000 * c.n))) dial(id); } };
 rtc.bye = () => { for (const id of rtc.conns.keys()) raw(id, { s: 'bye' }); };
-rtc.close = () => { rtc.bye(); const p = rtc.peer, d = rtc.door; for (const id of [...rtc.calls.keys()]) hang(id); Object.assign(rtc, { peer: null, door: null, id: null, host: null, code: '', order: [], names: {}, conns: new Map(), last: new Map(), calls: new Map(), wait: new Map(), live: false }); p?.destroy(); d?.destroy(); };
+rtc.close = () => { rtc.bye(); const p = rtc.peer, d = rtc.door; for (const id of [...rtc.calls.keys()]) hang(id); Object.assign(rtc, { peer: null, door: null, id: null, host: null, code: '', order: [], names: {}, conns: new Map(), last: new Map(), calls: new Map(), wait: new Map(), keys: new Map(), live: false }); p?.destroy(); d?.destroy(); };
 rtc.tick = () => { if (!rtc.peer) return; if (rtc.live) rtc.callAll(); const n = performance.now(), froze = n - (rtc.tk || n) > 4000; rtc.tk = n; // když jsem zamrzl já, zprávy ostatních teprve čekají ve frontě
   for (const [id] of rtc.conns) { raw(id, { s: 'ping' }); if (froze) rtc.last.set(id, n); if (n - (rtc.last.get(id) || n) > 20000) { const c = rtc.conns.get(id); lost(id, c); c?.close(); } } };
