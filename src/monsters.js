@@ -53,12 +53,19 @@ export class Director {
     this.time += dt; this.ps = players; const L = this.L, act = players.filter(p => p.st === 'ok' && !p.ko), vis = act.filter(p => p.hid < 0); for (const p of vis) if (p.n > .5) this.noise(p.x, p.z, p.n); for (const p of act) if (p.hid >= 0 && p.n > .5) this.noise(p.x, p.z, p.n);
     const grace = this.time < 14 && !this.alarm;
     if (L.shut) for (const m of this.ms) m.was = [m.x, m.z];
-    for (const m of this.ms) { m.cool -= dt; m.t += dt; if (m.lay > 0) { this.lay(m, dt); continue; } if (m.stun > 0) { m.stun -= dt; continue; } if (grace) continue; if (this.rush && this.storm(m, dt, vis)) continue; if (m.type === 'shy' || m.type === 'guest' || m.type === 'corpse') { this[m.type](m, dt, vis); continue; } if (m.type === 'doll' && (m.sn = this.watched(m.x, m.z, .42, m.yaw)) && m.st === 3) { if (m.cool <= 0) { m.st = 0; m.goal = null; } continue; } if (m.st === 3) { this.retreat(m, m.type === 'moth' ? 3 : 4.6, dt); continue; } if (this.alarm && !m.al) { m.al = 1; m.goal = { x: L.elev.x + (Math.random() - .5) * 2, z: L.elev.z + C * 2 }; m.path = null; } this[m.type](m, dt, vis, flares, act); }
+    for (const m of this.ms) { m.cool -= dt; m.t += dt; if (m.lay > 0) { this.lay(m, dt); continue; } if (m.stun > 0) { m.stun -= dt; continue; } if (grace) continue; if (this.dance && this.party(m, dt, vis)) continue; if (this.rush && this.storm(m, dt, vis)) continue; if (m.type === 'shy' || m.type === 'guest' || m.type === 'corpse') { this[m.type](m, dt, vis); continue; } if (m.type === 'doll' && (m.sn = this.watched(m.x, m.z, .42, m.yaw)) && m.st === 3) { if (m.cool <= 0) { m.st = 0; m.goal = null; } continue; } if (m.st === 3) { this.retreat(m, m.type === 'moth' ? 3 : 4.6, dt); continue; } if (this.alarm && !m.al) { m.al = 1; m.goal = { x: L.elev.x + (Math.random() - .5) * 2, z: L.elev.z + C * 2 }; m.path = null; } this[m.type](m, dt, vis, flares, act); }
     // zavřenými dveřmi výtahu nikdo neprojde
     if (L.shut) for (const m of this.ms) if (m.was && (L.g[cellOf(L, ...m.was)] === ELEV) !== (L.g[cellOf(L, m.x, m.z)] === ELEV)) { [m.x, m.z] = m.was; m.path = null; }
     this.noises.length = 0;
   }
   // dveře výtahu se zavírají: všichni se k nim rozběhnou. Kdo už někoho honí, honí dál; do kabiny sami nevběhnou.
+  // Diskotéka: příšera, na kterou se někdo podívá nebo k ní přijde moc blízko, nejdřív šest vteřin tancuje
+  party(m, dt, vis) {
+    if (m.da > 0) { if ((m.da -= dt) <= 0) { m.dc = 25; m.path = null; m.t = 0; } const [p, d] = this.near(m, vis); if (p && d < 14) this.face(m, p.x, p.z, dt, 3); return true; }
+    m.dc = (m.dc || 0) - dt; if (m.dc > 0 || m.st === 5 || m.st > 5) return false;
+    const see = vis.some(p => { const d = D(p, m); return d < 14 && (d < 6 || ((m.x - p.x) * -Math.sin(p.yaw) + (m.z - p.z) * -Math.cos(p.yaw)) / d > .75) && los(this.L, p.x, p.z, m.x, m.z); });
+    if (!see) return false; m.da = 6; m.up = 0; m.hot = false; m.burn = 0; if (m.type === 'doll') { m.wake = 1; m.agg = 0; } return true;
+  }
   storm(m, dt, vis) {
     if (m.type === 'guest') { if (m.st < 2) { const [p] = this.near(m, vis); if (p) { m.st = 2; m.t = 0; m.lost = 0; m.tg = p.id; } } return false; }
     const v = { listener: 4.8, crawler: 5, orderly: 4.3, moth: 3.6, doll: 3.8, shy: 4.9 }[m.type]; if (!v || m.st === 8 || m.st === 9 || m.st === 2 && !m.ru) return false;
@@ -152,7 +159,7 @@ export class Director {
     if (m.st === 1) { m.wait -= dt; m.yaw += Math.sin(m.t * 1.4) * dt * 1.5; if (m.wait < 0) { m.st = 0; m.goal = m.last ? this.roam(m, m.last) : null; m.last = null; m.path = null; } return; }
     this.wander(m, 1.55, dt, null, 2);
   }
-  pack() { return this.ms.map(m => [m.id, +m.x.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(2), m.st, m.up, m.hot ? 1 : 0]); }
+  pack() { return this.ms.map(m => [m.id, +m.x.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(2), m.st, m.up, (m.hot ? 1 : 0) + (m.da > 0 ? 2 : 0)]); }
   unpack(a) { for (const [i, x, z, y, s, u] of a) { const m = this.ms[i]; if (m) Object.assign(m, { x, z, yaw: y, st: m.type === 'guest' ? 5 : m.type === 'shy' || m.type === 'corpse' && s === 6 ? 0 : s === 4 ? 2 : s === 7 ? 3 : s, up: u, path: null, wake: s === 4 || s === 2 ? 1 : 0, goal: null }); if (m && m.st === 3) { m.goal = this.farFrom(m, 10); m.cool = 6; } if (m && m.st === 2) m.last = { x, z }; } }
 }
 const L_ = d => d.L;

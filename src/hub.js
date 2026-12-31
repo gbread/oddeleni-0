@@ -2,7 +2,7 @@
 // Když odejde, zkusí to převzít někdo další. Píše se přes toho, kdo chat zrovna drží.
 import { Peer } from 'peerjs'; import { LEN, tidy, limiter } from './text.js';
 const ID = 'oddeleni0-chat', MAX = 60, KEEP = 40, now = () => performance.now();
-const okMsg = m => { const x = tidy(m?.x, LEN); return x ? { n: tidy(m.n, 14) || 'Hráč', x, i: tidy(m.i, 12) } : null; };
+const okMsg = m => { const x = tidy(m?.x, LEN); const n = tidy(m?.n, 14); return x && n ? { n, x, i: tidy(m.i, 12) } : null; };
 export const hub = { on: false, state: 'off', count: 0, log: [], me: '', change() { } };
 let run = 0, peer = null, up = null, cons = new Map(), mine = limiter(), last = 0, timer = 0, tries = 0;
 const set = (s, c = hub.count) => { hub.state = s; hub.count = c; hub.change(); };

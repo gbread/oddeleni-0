@@ -104,7 +104,16 @@ function layDown(m, dt) {
   if (k === 'crawler') { b.head.rotation.x += .5 * g; b.head.rotation.y += Math.sin(t * 17) * .3 * g; b.chest.rotation.z += Math.sin(t * 17) * .12 * g; return; }
   to('spine', .08 + .62 * w); to('chest', .05 + .4 * w); to('neck', .1); to('head', .25 - .1 * w); for (const [s, q] of [['L', 1], ['R', -1]]) { to('ua' + s, -1.0 - .15 * w, 0, q * (-HANG + .06)); to('la' + s, -.6 + .35 * w); to('ha' + s, -.1); if (k !== 'moth') { to('ul' + s, -.95 * w - .1); to('ll' + s, 1.45 * w + .1); to('fo' + s, -.5 * w); } } const r = m.children[0].position; r.y = lerp3(r.y, r.y - .3 * w, g);
 }
-export function animate(m, dt, t, sp, st) { pose(m, dt, t, sp, st); if (m.ly != null && !m.scare) layDown(m, dt); }
+// tanec: každý druh má svůj styl, všichni drží stejný rytmus (120 úderů za minutu)
+function dancePose(m, dt, t) {
+  const k = m.dk = Math.max(0, Math.min(1, (m.dk || 0) + (m.dance ? dt * 4 : -dt * 4))), o = m.children[0]; if (!k) { if (m.dd) { m.dd = 0; o.rotation.y = 0; o.rotation.z = 0; m.pose = null; if (m.type === 'doll') o.position.y = m.dy; } return; }
+  if (!m.dd) { m.dd = 1; m.dy = o.position.y; } const S = Math.sin, b = m.b, B = t * Math.PI * 2, h = Math.abs(S(B)), q = S(B / 2), bar = Math.floor(t / 4) + (m.seed || 0) / 7, style = Math.floor(bar) % 4, R = (n, x, y, z) => { const r = b[n]?.rotation; if (r) r.set(lerp3(r.x, x, k), lerp3(r.y, y, k), lerp3(r.z, z, k)); };
+  R('hips', 0, .35 * q, .14 * q); R('spine', .06 + .08 * h, -.2 * q, -.12 * q); R('chest', .04, -.25 * q, -.08 * q); R('neck', .1 * h, 0, 0); R('head', .22 * h - .1, .2 * q, .22 * q);
+  for (const [s, z] of [['L', 1], ['R', -1]]) { const w = Math.max(0, z * q); R('ul' + s, -.25 - .55 * w, 0, z * .12); R('ll' + s, .4 + .7 * w, 0, 0); R('fo' + s, -.15 - .1 * w, 0, 0);
+    if (style === 0) { R('ua' + s, -2.7 + .25 * S(B + z), 0, z * (.25 + .3 * q * z)); R('la' + s, -.35 - .3 * h, 0, 0); } else if (style === 1) { R('ua' + s, z > 0 === q > 0 ? -2.6 : -.2, 0, z * .55); R('la' + s, z > 0 === q > 0 ? -.1 : -1.6, 0, 0); } else if (style === 2) { R('ua' + s, -1.35 + .35 * S(B * 2 + z), z * .3, z * .1); R('la' + s, -1.5, 0, 0); } else { R('ua' + s, -.5, 0, z * (1.15 + .35 * q * z)); R('la' + s, -.9 - .6 * h, 0, 0); } R('ha' + s, .3 * S(B * 2), 0, 0); }
+  o.position.y = lerp3(o.position.y, -.09 + .1 * h, k); o.position.z = lerp3(o.position.z, 0, k); o.rotation.x = lerp3(o.rotation.x, 0, k); o.rotation.z = 0; o.rotation.y = style === 3 ? (t % 4) / 4 * Math.PI * 2 * k : .25 * q * k;
+}
+export function animate(m, dt, t, sp, st) { pose(m, dt, t, sp, st); dancePose(m, dt, t); if (m.ly != null && !m.scare) layDown(m, dt); }
 // Mimino: strach, žraní (m.eT = čas od chycení) a pláč
 function babyPose(m, dt, t, st, R) {
   const b = m.b, S = Math.sin, f = m.fr = (m.fr || 0) + ((st === 1 || st === 4 ? 1 : 0) - (m.fr || 0)) * Math.min(1, dt * 12), w = m.cry = (m.cry || 0) + ((st === 9 ? 1 : 0) - (m.cry || 0)) * Math.min(1, dt * 5), tr = S(t * 47) * .03 * f, arm = (n, x, y, z, k) => { const r = b[n].rotation; r.set(lerp3(r.x, x, k), lerp3(r.y, y, k), lerp3(r.z, z, k)); };
