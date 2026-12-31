@@ -1,3 +1,3 @@
 { "name": "oddeleni-0", "version": "2.0.0", "private": true, "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node tests/gen.mjs && node tests/ai.mjs && node tests/things.mjs && node tests/new.mjs && node tests/ko.mjs && node tests/baby.mjs && node tests/rush.mjs && node tests/lock.mjs && node tests/chat.mjs && node tests/dance.mjs && node tests/smooth.mjs && node tests/sfx.mjs" },
+  "scripts": { "build": "node build.mjs", "test": "node tests/gen.mjs && node tests/ai.mjs && node tests/things.mjs && node tests/new.mjs && node tests/ko.mjs && node tests/baby.mjs && node tests/rush.mjs && node tests/lock.mjs && node tests/chat.mjs && node tests/dance.mjs && node tests/mirror.mjs && node tests/mole.mjs && node tests/smooth.mjs && node tests/sfx.mjs" },
   "dependencies": { "peerjs": "^1.5.5", "three": "^0.188.0" }, "devDependencies": { "esbuild": "^0.28.2" } }

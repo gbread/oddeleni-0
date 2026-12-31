@@ -9,17 +9,19 @@ export const TORCHES = [
   { n: 'Chirurgická (studená bílá)', c: [.8, .92, 1], need: ['maxF', 2] },
   { n: 'Petrolejová (jantarová)', c: [1, .72, .38], need: ['notes', 6] },
   { n: 'Dezinfekční (fialová)', c: [.78, .58, 1], need: ['wins', 1] },
-  { n: 'Nouzová (červená)', c: [1, .34, .24], need: ['wins', 3] }];
+  { n: 'Nouzová (červená)', c: [1, .34, .24], need: ['wins', 3] },
+  { n: 'Mechová (zelená)', c: [.5, 1, .55], need: ['weeks', 1] }];
 export const LOOKS = [
   { n: 'Podle pořadí' },
   { n: 'Pacient', c: '#8d948c', need: ['maxF', 3] },
   { n: 'Uklízeč', c: '#5c5a1c', need: ['notes', 10] },
   { n: 'Primář', c: '#b5b0a0', need: ['wins', 1] },
   { n: 'Popel', c: '#141416', need: ['notes', 20] },
-  { n: 'Krev', c: '#7a1410', need: ['wins', 2] }];
-const NAME = { wins: ['útěk', 'útěky', 'útěků'], notes: ['spis', 'spisy', 'spisů'] };
+  { n: 'Krev', c: '#7a1410', need: ['wins', 2] },
+  { n: 'Noční směna', c: '#1c2f5c', need: ['weeks', 3] }];
+const NAME = { wins: ['útěk', 'útěky', 'útěků'], notes: ['spis', 'spisy', 'spisů'], weeks: ['týdenní noc', 'týdenní noci', 'týdenních nocí'] };
 export const open = (q, S) => !q.need || S[q.need[0]] >= q.need[1];
-export const needTxt = ([k, n], S) => k === 'maxF' ? `dostaň se do patra −${n}` : `${S[k]} z ${n} ${NAME[k][n === 1 ? 0 : n < 5 ? 1 : 2]}`;
+export const needTxt = ([k, n], S) => k === 'maxF' ? `dostaň se do patra −${n}` : `${S[k] || 0} z ${n} ${NAME[k][n === 1 ? 0 : n < 5 ? 1 : 2]}`;
 export const unlocked = S => [...TORCHES.map(q => ['Baterka', q]), ...LOOKS.map(q => ['Oblečení', q])].filter(a => a[1].need && open(a[1], S)).map(a => a[0] + ': ' + a[1].n);
 export const NOTES = [
   'Den 1. Pacienti z nultého oddělení nespí. Prý čekají, až zhasneme.', 'Primář nechal zazdít okna. „Na světlo si zvykli moc rychle.“', 'Naslouchačovi jsme vzali oči. Od té doby slyší i to, co si jen myslím.', 'Sestra Alžběta stála ráno u mé postele. Porcelán na jejích rukou byl teplý.', 'Ve stropě něco škrábe. Údržbář tam vlezl v úterý. Škrábe to dál.', 'Nesviťte na můry. Nesviťte na můry. NESVIŤTE.', 'Sanitář Hrubý nemá v dokumentaci datum nástupu. Ani datum úmrtí.', 'Výtah jezdí jen dolů. Nahoru jede teprve z pátého patra. Kdo to navrhl?', 'Počítal jsem dveře. Dvakrát. Dnes je jich o tři víc než včera.', 'Chodby se přes noc přeskládávají. Mapu kreslete vždycky znovu.', 'Svíčky nejsou pro bohy. Svíčky jsou, aby se vidělo, kdo stojí za vámi.', 'Pokud tohle čtete, jste nový pacient. Vítejte na oddělení 0.',
@@ -31,6 +33,16 @@ export const DIFFS = [
   { n: 'Lehká', k: .88, hp: 4, bat: .85, sc: .8, d: 'Čtyři životy a pomalejší příšery.' },
   { n: 'Normální', k: 1, hp: 3, bat: 1, sc: 1, d: 'Tři životy.' },
   { n: 'Těžká', k: 1.1, hp: 2, bat: 1.25, sc: 1.4, d: 'Dva životy, po patře se nedoplňují. Příšery jsou rychlejší a baterka vydrží kratší dobu.' },
-  { n: 'Real life', k: 1.12, hp: 1, bat: 1.25, sc: 2, real: true, d: 'Každý má jediný život. Nikoho nejde zvednout a kdo zemře, je mrtvý do konce hry.' }];
+  { n: 'Real life', k: 1.12, hp: 1, bat: 1.25, sc: 2, real: true, d: 'Každý má jediný život. Nemáš mapu, nikoho nejde zvednout a kdo zemře, je mrtvý do konce hry.' }];
 // čím víc hráčů, tím méně životů
 export const hearts = (diff, n) => DIFFS[diff].real ? 1 : Math.max(1, DIFFS[diff].hp - (n > 4) - (n > 8));
+// Týdenní pravidla: každé pondělí jiné, stejné pro všechny
+export const RULES = [
+  { k: 'candle', n: 'Jen svíčky', d: 'Místo baterek máte svíčky. Svítí všude kolem, ale jen pár kroků.' },
+  { k: 'mute', n: 'Ztichlé příšery', d: 'Příšery nejsou slyšet, jsou ale o něco pomalejší.' },
+  { k: 'twins', n: 'Dvojčata', d: 'Všechny nebezpečné příšery na patře jsou stejného druhu.' },
+  { k: 'dark', n: 'Bez proudu', d: 'Svítí jen výtah a jediná lampa před ním.' },
+  { k: 'loud', n: 'Vrzající podlaha', d: 'Každý krok je slyšet mnohem dál.' },
+  { k: 'fog', n: 'Mlha', d: 'Na všech patrech kromě stoky je hustá mlha.' }];
+export const weekNo = (now = Date.now()) => Math.floor((now - 345600000) / 604800000); // 5. 1. 1970 bylo pondělí
+export const weekly = now => RULES[((weekNo(now) % RULES.length) + RULES.length) % RULES.length];

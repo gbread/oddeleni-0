@@ -23,7 +23,7 @@ const SPEC = {
   guest: { h: 2.04, sh: .165, arm: .98, leg: .98, th: .66, head: .118, chest: .115, belly: .075, hand: .2, neck: .17, skirt: 1, col: [.5, .48, .47], rough: .5, bump: .6 },
   corpse: { h: 1.75, sh: .172, arm: .72, leg: .86, th: .8, head: .106, chest: .118, belly: .076, hand: .13, neck: .1, ribs: 1, col: [.47, .5, .44], rough: .5, bump: .5 },
   human: { h: 1.78, sh: .19, arm: .7, leg: .86, th: 1.2, head: .108, chest: .15, belly: .13, hand: .11, neck: .09, cloth: 1, col: [.4, .3, .24], rough: .75, bump: .5 } };
-const cache = {}, BODY = { shy: 'human' }; // Mimino má tělo hráče
+const cache = {}, BODY = { shy: 'human', mirror: 'human' }; // Mimino má tělo hráče
 function build(type) {
   const s = SPEC[type], B = [], caps = [], carve = [], bone = (n, p, x, y, z) => { B.push({ n, p, x, y, z }); return n; }, cap = (b, a, e, ra, rb = ra, k, sz) => caps.push({ bone: b, a, b: e, ra, rb, k, sz }), mir = f => { f(1, 'L'); f(-1, 'R'); };
   const hip = s.leg + .06, torso = s.h - hip - s.neck - s.head * 2.4, chY = hip + torso * .62, shY = hip + torso * .95, nkY = hip + torso + .0, hdY = nkY + s.neck, t = s.th, hr = s.head;

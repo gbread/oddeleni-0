@@ -43,11 +43,11 @@ export const themeOf = (run, floor) => { const R = rng(hash(run | 0, 4242)), a =
 export const variantOf = (run, floor) => { const R = rng(hash(run | 0, 991)), a = 2 + Math.floor(R() * 4), b = 2 + (a - 1 + Math.floor(R() * 3)) % 4; return floor === a ? 'code' : floor === b ? 'cell' : ''; };
 // první patro má vždy jedinou příšeru (a neškodného nebožtíka), ať hraje kdokoli
 // solo = hraje jen jeden: v prvním patře jediná příšera, v každém dalším o jednu víc (i s Miminem a Návštěvou)
-export function genLevel(seed, floor, night, run = seed, solo = false) {
-  for (let k = 0; k < 40; k++) { const L = attempt(hash(seed, k), floor, night, themeOf(run, floor), solo, variantOf(run, floor)); if (L) return L; }
+export function genLevel(seed, floor, night, run = seed, solo = false, rule = '') {
+  for (let k = 0; k < 40; k++) { const L = attempt(hash(seed, k), floor, night, themeOf(run, floor), solo, variantOf(run, floor), rule); if (L) return L; }
   throw new Error('generator');
 }
-function attempt(seed, floor, night, tk, solo, variant) {
+function attempt(seed, floor, night, tk, solo, variant, rule) {
   const TH = THEMES[tk], KIT = TH.kit;
   const R = rng(seed), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -126,7 +126,7 @@ function attempt(seed, floor, night, tk, solo, variant) {
   if (!L.mov.some(p => p.type === 'gurney')) for (const [x, y] of shuffle(corr.slice())) { if (nearDoor(x, y)) continue; const ds = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])); if (ds.length && place('gurney', x, y, pick(ds), null)) break; }
   { const gs = L.mov.filter(p => p.type === 'gurney'); if (gs.length && !gs.some(p => p.body)) pick(gs).body = true; }
   // světla
-  const litP = L.mod === 'blackout' ? 0 : Math.max(.2, .55 - floor * .05);
+  if (rule === 'fog' && L.mod !== 'flood') L.mod = 'fog'; const litP = L.mod === 'blackout' || rule === 'dark' ? 0 : Math.max(.2, .55 - floor * .05);
   const lamp = (x, z, room) => { const red = L.mod === 'red' || R() < .1; L.lamps.push({ x, z, y: H - .1, on: R() < litP, flick: R() < .5 ? R() * .9 + .1 : 0, ph: R() * 100, col: red ? [1, .12, .06] : TH.lamp[room && R() < .5 ? 1 : 0], ax: R() < .5 }); };
   for (const r of rooms) if (r.i) { lamp((r.x + r.w / 2) * C, (r.y + r.h / 2) * C, 1); } L.lamps.push({ x: elev.x, z: elev.z, y: H - .1, on: true, flick: .3, ph: 3, col: [.75, 1, .85], elev: true });
   lamp((e.x + 2.5) * C, (e.y + 3) * C, 1); L.lamps.at(-1).on = true;
@@ -146,6 +146,8 @@ function attempt(seed, floor, night, tk, solo, variant) {
   const cnt = floor === 1 ? 1 : Math.min(floor + (night > 1 ? 1 : 0), 7), bag = shuffle(KINDS.slice()); if (solo) bag.splice(1, 9, ...shuffle([...bag.slice(1), ...(floor > 2 ? ['shy'] : []), 'guest'])); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: bag[i] && (solo || i < 5) ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
   // neškodní: Plašan utíká, Návštěva jen stojí a kouká
   if (!solo && floor > 1) { for (let i = 0; i < (floor > 2) + (floor > 4); i++) { const r = pick(rooms.slice(1)); L.spawns.push({ type: 'shy', x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); } L.spawns.push({ type: 'guest', x: (far[0].x + (far[0].w >> 1) + .5) * C, z: (far[0].y + (far[0].h >> 1) + .5) * C }); }
+  if (rule === 'twins') for (const s of L.spawns) if (!['shy', 'guest'].includes(s.type)) s.type = L.spawns[0].type;
+  if (floor > 2 && R() < .6) { const r = pick(rooms.slice(1)); L.spawns.push({ type: 'mirror', x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
   { const gs = L.mov.filter(p => p.type === 'gurney' && route(L, elev.x, elev.z, p.x, p.z)), b = gs.find(p => p.body) || gs[0]; if (b) { b.body = true; b.dead = L.spawns.length; L.spawns.push({ type: 'corpse', x: b.x, z: b.z, pi: b.i }); } else return null; }
   return L;
 }
