@@ -10,7 +10,8 @@ export const TORCHES = [
   { n: 'Petrolejová (jantarová)', c: [1, .72, .38], need: ['notes', 6] },
   { n: 'Dezinfekční (fialová)', c: [.78, .58, 1], need: ['wins', 1] },
   { n: 'Nouzová (červená)', c: [1, .34, .24], need: ['wins', 3] },
-  { n: 'Mechová (zelená)', c: [.5, 1, .55], need: ['weeks', 1] }];
+  { n: 'Mechová (zelená)', c: [.5, 1, .55], need: ['weeks', 1] },
+  { n: 'Bludička (tyrkysová)', c: [.35, .95, 1], need: ['achs', 4] }];
 export const LOOKS = [
   { n: 'Podle pořadí' },
   { n: 'Pacient', c: '#8d948c', need: ['maxF', 3] },
@@ -18,8 +19,9 @@ export const LOOKS = [
   { n: 'Primář', c: '#b5b0a0', need: ['wins', 1] },
   { n: 'Popel', c: '#141416', need: ['notes', 20] },
   { n: 'Krev', c: '#7a1410', need: ['wins', 2] },
-  { n: 'Noční směna', c: '#1c2f5c', need: ['weeks', 3] }];
-const NAME = { wins: ['útěk', 'útěky', 'útěků'], notes: ['spis', 'spisy', 'spisů'], weeks: ['týdenní noc', 'týdenní noci', 'týdenních nocí'] };
+  { n: 'Noční směna', c: '#1c2f5c', need: ['weeks', 3] },
+  { n: 'Sběratelský plášť', c: '#5b3d12', need: ['achs', 7] }];
+const NAME = { wins: ['útěk', 'útěky', 'útěků'], notes: ['spis', 'spisy', 'spisů'], weeks: ['týdenní noc', 'týdenní noci', 'týdenních nocí'], achs: ['úspěch', 'úspěchy', 'úspěchů'] };
 export const open = (q, S) => !q.need || S[q.need[0]] >= q.need[1];
 export const needTxt = ([k, n], S) => k === 'maxF' ? `dostaň se do patra −${n}` : `${S[k] || 0} z ${n} ${NAME[k][n === 1 ? 0 : n < 5 ? 1 : 2]}`;
 export const unlocked = S => [...TORCHES.map(q => ['Baterka', q]), ...LOOKS.map(q => ['Oblečení', q])].filter(a => a[1].need && open(a[1], S)).map(a => a[0] + ': ' + a[1].n);
@@ -46,3 +48,21 @@ export const RULES = [
   { k: 'fog', n: 'Mlha', d: 'Na všech patrech kromě stoky je hustá mlha.' }];
 export const weekNo = (now = Date.now()) => Math.floor((now - 345600000) / 604800000); // 5. 1. 1970 bylo pondělí
 export const weekly = now => RULES[((weekNo(now) % RULES.length) + RULES.length) % RULES.length];
+// Prokletí: nevýhoda na další patro výměnou za vylepšení navíc
+export const CURSES = [
+  { k: 'dim', n: 'Slabé články', d: 'Baterka se vybíjí dvakrát rychleji.' },
+  { k: 'loud', n: 'Okované boty', d: 'Tvoje kroky jsou o polovinu hlasitější.' },
+  { k: 'frail', n: 'Otevřená rána', d: 'Začneš o jeden život níž.' },
+  { k: 'beast', n: 'Nový pacient', d: 'Na patře bude o jednu příšeru víc, a to pro všechny.' }];
+export const ACH = [
+  { k: 'dark', n: 'Potmě', d: 'Přežij patro skoro bez baterky (nejvýš 12 sekund svícení, od druhého patra).' },
+  { k: 'walk', n: 'Beze spěchu', d: 'Přežij patro a ani jednou se nerozběhni (od druhého patra).' },
+  { k: 'fast', n: 'Noční expres', d: 'Přežij patro do čtyř minut (od druhého patra).' },
+  { k: 'curse', n: 'Prokletý', d: 'Přežij patro s prokletím.' },
+  { k: 'secret', n: 'Co je za zdí', d: 'Prolom se do tajné místnosti.' },
+  { k: 'loot', n: 'Zpátky, co je moje', d: 'Vezmi si věci z hnízda Sběratele.' },
+  { k: 'mirror', n: 'Sedm let smůly', d: 'Rozbij Zrcadlo.' },
+  { k: 'rescue', n: 'Záchranář', d: 'Zvedni v jedné hře tři raněné.' },
+  { k: 'mole', n: 'Vyšetřovatel', d: 'Odhal zrádce dvakrát po sobě.' },
+  { k: 'clean', n: 'Nedotčený', d: 'Vyjeď nahoru, aniž tě cokoli chytí.' },
+  { k: 'real', n: 'Skutečný život', d: 'Vyjeď nahoru v obtížnosti Real life.' }];

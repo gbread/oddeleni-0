@@ -36,18 +36,18 @@ export const THEMES = {
     kit: { ward: ['bed', 'barrel', 'boxes', 'tank', 'bed', 'chair', 'locker'], office: ['desk', 'shelf', 'cabinet', 'chair', 'workbench', 'locker'], storage: ['boxes', 'barrel', 'shelf', 'boxes', 'coal', 'locker'], surgery: ['pumpu', 'tank', 'workbench', 'sink', 'cabinet', 'locker'], bath: ['tub', 'sink', 'sink', 'tub', 'locker'], morgue: ['gurney', 'boxes', 'bed', 'barrel', 'drawers', 'locker'], tech: ['generator', 'pumpu', 'tank', 'barrel', 'locker'] } },
   krypta: { n: 'Krypta', obj: 'coffin', metal: 0, lamp: [[1, .5, .18], [.6, .72, 1]], fog: .036, bones: 16, mid: 'sarc', lobby: ['pew', 'pew', 'statue', 'ossuary', 'chair'], corr: ['ossuary', 'ossuary', 'statue', 'pew', 'gurney', 'locker'],
     kit: { ward: ['sarc', 'sarc', 'ossuary', 'statue', 'pew', 'chair'], office: ['altar', 'pew', 'pew', 'cabinet', 'ossuary', 'desk', 'locker'], storage: ['ossuary', 'ossuary', 'boxes', 'barrel', 'rack', 'locker'], surgery: ['sarc', 'altar', 'statue', 'gurney', 'cabinet', 'pew'], bath: ['sink', 'statue', 'sink', 'ossuary', 'pew', 'locker'], morgue: ['sarc', 'gurney', 'ossuary', 'drawers', 'cabinet', 'statue'], tech: ['generator', 'boxes', 'barrel', 'ossuary', 'locker'] } } };
-export const KINDS = ['listener', 'doll', 'crawler', 'moth', 'orderly'];
+export const KINDS = ['listener', 'doll', 'crawler', 'moth', 'orderly', 'hush'];
 
 export const themeOf = (run, floor) => { const R = rng(hash(run | 0, 4242)), a = Object.keys(THEMES); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a[(floor - 1) % a.length]; };
 // dvě patra jedné jízdy mají místo obvyklého úkolu takový, na který je potřeba domluva
 export const variantOf = (run, floor) => { const R = rng(hash(run | 0, 991)), a = 2 + Math.floor(R() * 4), b = 2 + (a - 1 + Math.floor(R() * 3)) % 4; return floor === a ? 'code' : floor === b ? 'cell' : ''; };
 // první patro má vždy jedinou příšeru (a neškodného nebožtíka), ať hraje kdokoli
 // solo = hraje jen jeden: v prvním patře jediná příšera, v každém dalším o jednu víc (i s Miminem a Návštěvou)
-export function genLevel(seed, floor, night, run = seed, solo = false, rule = '') {
-  for (let k = 0; k < 40; k++) { const L = attempt(hash(seed, k), floor, night, themeOf(run, floor), solo, variantOf(run, floor), rule); if (L) return L; }
+export function genLevel(seed, floor, night, run = seed, solo = false, rule = '', extra = 0) {
+  for (let k = 0; k < 40; k++) { const L = attempt(hash(seed, k), floor, night, themeOf(run, floor), solo, variantOf(run, floor), rule, extra); if (L) return L; }
   throw new Error('generator');
 }
-function attempt(seed, floor, night, tk, solo, variant, rule) {
+function attempt(seed, floor, night, tk, solo, variant, rule, extra) {
   const TH = THEMES[tk], KIT = TH.kit;
   const R = rng(seed), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -81,7 +81,10 @@ function attempt(seed, floor, night, tk, solo, variant, rule) {
     const path = astar(N, id(p.ox, p.oy), id(q.ox, q.oy), c => { const x = c % N, y = c / N | 0; return x < 1 || y < 1 || x > N - 2 || y > N - 2 || per[c] || g[c] === ROOM || g[c] === ELEV ? -1 : g[c] === CORR ? .55 : 1; }, .8);
     if (!path) return null; for (const c of path) g[c] = CORR;
   }
-  const L = { N, g, rooms, doors, doorAt, roomAt, elev, seed, floor, night, props: [], cols: [], colAt: new Map(), blocked: new Uint8Array(N * N), items: [], nodes: [], lamps: [], lockers: [], mov: [], decals: [], bones: [], theme: tk };
+  // tajná místnost za prasklou zdí chodby: mapa ji neukáže a dokud je zeď celá, nikdo jí neprojde
+  let sec = null; if (floor > 1 && R() < .45) { const cs = []; for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (g[id(x, y)] === CORR) cs.push([x, y]); sec: for (const [x, y] of shuffle(cs)) for (let d = 0; d < 4; d++) { const [dx, dy] = DIRS[d], at = (u, v) => [x + dx * u + dy * v, y + dy * u + dx * v]; let ok = true; for (let u = 1; u < 5 && ok; u++) for (let v = -2; v < 3 && ok; v++) { const [a, b] = at(u, v); ok = a > 0 && b > 0 && a < N - 1 && b < N - 1 && g[id(a, b)] === SOLID; } if (!ok) continue;
+    const cells = []; for (const u of [2, 3]) for (const v of [-1, 0, 1]) { const c = id(...at(u, v)); g[c] = ROOM; cells.push(c); } const [a, b] = at(1, 0), D = { i: doors.length, x: a, y: b, d: (d + 2) % 4, axis: d % 2, open: false, ox: x, oy: y, wx: (a + .5) * C - dx * (C / 2 - .13), wz: (b + .5) * C - dy * (C / 2 - .13), metal: false, sec: true }; g[id(a, b)] = DOOR; doorAt[id(a, b)] = D.i; doors.push(D); const p = (u, v) => { const [q, w] = at(u, v); return { x: (q + .5) * C, z: (w + .5) * C }; }; sec = { cells, door: D.i, item: p(3, 1), guard: p(3, -1) }; break sec; } }
+  const L = { sec, N, g, rooms, doors, doorAt, roomAt, elev, seed, floor, night, props: [], cols: [], colAt: new Map(), blocked: new Uint8Array(N * N), items: [], nodes: [], lamps: [], lockers: [], mov: [], decals: [], bones: [], theme: tk };
   const open = (x, y) => x >= 0 && y >= 0 && x < N && y < N && g[id(x, y)] !== SOLID;
   // typy místností + cíl patra
   L.obj = variant || TH.obj; const hunt = ['fuse', 'code', 'cell'].includes(L.obj);
@@ -136,6 +139,8 @@ function attempt(seed, floor, night, tk, solo, variant, rule) {
   const item = (type, r) => { const s = spots(r); if (!s.length) return false; const q = R() < .6 && s.find(a => a.p) || s[0]; if (q.p) q.p.item = 1; else used.add(q.c); L.items.push({ i: L.items.length, type, x: q.x, y: q.y, z: q.z, ry: R() * 6, taken: false }); return true; };
   if (L.obj === 'fuse') for (const r of objRooms) if (!item('fuse', r)) return null;
   const rr = () => pick(rooms.slice(1)); for (const [t, n] of [['battery', 4 + floor], ['medkit', 1 + (R() < .5)], ['flare', 2 + (floor > 2)], ['bottle', 3], ['file', 2]]) for (let i = 0; i < n; i++) item(t, rr());
+  if (!solo && floor > 1) { let k = 0; for (const r of [...shuffle(rooms.slice(1)), ...rooms.slice(1)]) if (k < 2 && item('radio', r)) k++; }
+  if (sec) L.items.push({ i: L.items.length, type: 'charm', x: sec.item.x, y: 0, z: sec.item.z, ry: R() * 6, taken: false, sec: true });
   // dekory
   for (let i = 0; i < 14 + floor * 7; i++) { const [x, y] = R() < .5 ? pick(corr) : (r => [ri(r.x, r.x + r.w - 1), ri(r.y + (r.i ? 0 : 1), r.y + r.h - 1)])(pick(rooms)); const wd = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])), w = wd.length && R() < .45 ? pick(wd) : -1; L.decals.push({ x: (x + .5) * C, z: (y + .5) * C, w, a: R() * 6.28, s: .6 + R() * 1.3, k: ri(0, 3), oy: .8 + R() * .9 }); }
   for (const p of L.props) if (['bed', 'desk', 'optable', 'tub', 'drawers', 'workbench', 'sarc'].includes(p.type)) addHide(L, p);
@@ -143,11 +148,13 @@ function attempt(seed, floor, night, tk, solo, variant, rule) {
   for (let i = 0; i < TH.bones + ri(0, 2); i++) { const [x, y] = R() < .4 ? pick(corr) : (r => [ri(r.x, r.x + r.w - 1), ri(r.y, r.y + r.h - 1)])(pick(rooms.slice(1))), c = id(x, y), ds = [0, 1, 2, 3].filter(d => !open(x + DIRS[d][0], y + DIRS[d][1])); if (used.has(c) || L.blocked[c] || !ds.length) continue; used.add(c); const d = pick(ds); L.bones.push({ x: (x + .5) * C + DIRS[d][0] * .72, z: (y + .5) * C + DIRS[d][1] * .72, a: R() * 6.28, s: ri(0, 1e6) }); }
   // příšery
   // 1, 2, 3, 4, 5 nebezpečných; těžší noc přidá jednu. Mimino až od třetího patra.
-  const cnt = floor === 1 ? 1 : Math.min(floor + (night > 1 ? 1 : 0), 7), bag = shuffle(KINDS.slice()); if (solo) bag.splice(1, 9, ...shuffle([...bag.slice(1), ...(floor > 2 ? ['shy'] : []), 'guest'])); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: bag[i] && (solo || i < 5) ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
+  const cnt = floor === 1 ? 1 : Math.min(floor + (night > 1 ? 1 : 0) + (extra ? 1 : 0), 7), bag = shuffle(KINDS.slice()); if (solo) bag.splice(1, 9, ...shuffle([...bag.slice(1), ...(floor > 2 ? ['shy'] : []), 'guest'])); L.spawns = []; for (let i = 0; i < cnt; i++) { const r = far[i % Math.max(3, far.length >> 1)] || far[0]; L.spawns.push({ type: bag[i] && (solo || i < 5) ? bag[i] : pick(KINDS), x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
   // neškodní: Plašan utíká, Návštěva jen stojí a kouká
   if (!solo && floor > 1) { for (let i = 0; i < (floor > 2) + (floor > 4); i++) { const r = pick(rooms.slice(1)); L.spawns.push({ type: 'shy', x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); } L.spawns.push({ type: 'guest', x: (far[0].x + (far[0].w >> 1) + .5) * C, z: (far[0].y + (far[0].h >> 1) + .5) * C }); }
   if (rule === 'twins') for (const s of L.spawns) if (!['shy', 'guest'].includes(s.type)) s.type = L.spawns[0].type;
-  if (floor > 2 && R() < .6) { const r = pick(rooms.slice(1)); L.spawns.push({ type: 'mirror', x: (r.x + (r.w >> 1) + .5) * C, z: (r.y + (r.h >> 1) + .5) * C }); }
+  // zvláštní příšery navíc: sám potkáš nejvýš jednu
+  { const more = solo ? floor > 2 && R() < .6 ? [pick(['mirror', 'shade', 'thief'])] : [] : [floor > 2 && R() < .6 && 'mirror', floor > 2 && R() < .45 && 'shade', floor > 1 && R() < .5 && 'thief'].filter(Boolean); for (const type of more) { const r = pick(rooms.slice(1)); let x = r.x + (r.w >> 1), y = r.y + (r.h >> 1); if (type === 'thief') { const o = []; for (let b = r.y; b < r.y + r.h; b++) for (let a = r.x; a < r.x + r.w; a++) if (g[id(a, b)] === ROOM && !L.blocked[id(a, b)] && !used.has(id(a, b))) o.push([a, b]); if (!o.length) continue; [x, y] = pick(o); used.add(id(x, y)); } L.spawns.push({ type, x: (x + .5) * C, z: (y + .5) * C }); } }
+  if (sec) L.spawns.push({ type: 'doll', ...sec.guard, sec: true });
   { const gs = L.mov.filter(p => p.type === 'gurney' && route(L, elev.x, elev.z, p.x, p.z)), b = gs.find(p => p.body) || gs[0]; if (b) { b.body = true; b.dead = L.spawns.length; L.spawns.push({ type: 'corpse', x: b.x, z: b.z, pi: b.i }); } else return null; }
   return L;
 }
@@ -184,10 +191,12 @@ export function collide(L, p, r, skip) {
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b, c = y * L.N + x; if (x < 0 || y < 0 || x >= L.N || y >= L.N || L.g[c] === SOLID) { push(x * C, y * C, x * C + C, y * C + C); continue; }
       if (!a && !b) for (const q of L.mov) if (q !== skip && !q.off && Math.abs(q.x - p.x) < 1.6 && Math.abs(q.z - p.z) < 1.6) push(q.x - q.hx, q.z - q.hz, q.x + q.hx, q.z + q.hz);
       for (const q of L.colAt.get(c) || []) push(q.x0, q.z0, q.x1, q.z1);
-      const d = L.doorAt[c]; if (d >= 0 && !L.doors[d].open) { const D = L.doors[d]; D.axis === 0 ? push(D.wx - .06, D.wz - .55, D.wx + .06, D.wz + .55) : push(D.wx - .55, D.wz - .06, D.wx + .55, D.wz + .06); } }
+      const d = L.doorAt[c]; if (d >= 0 && (!L.doors[d].open || L.doors[d].gr)) { const D = L.doors[d]; D.axis === 0 ? push(D.wx - .06, D.wz - .55, D.wx + .06, D.wz + .55) : push(D.wx - .55, D.wz - .06, D.wx + .55, D.wz + .06); } }
   }
 }
-export function route(L, x0, z0, x1, z1) { const s = cellOf(L, x0, z0), g = cellOf(L, x1, z1); if (L.g[g] === SOLID || L.g[s] === SOLID) return null; return astar(L.N, s, g, (c, goal) => L.g[c] === SOLID || (L.blocked[c] && !goal) ? -1 : L.g[c] === DOOR ? 1.6 : 1); }
+// spuštěná mříž a celá prasklá zeď: tudy cesta nevede
+const barred = (L, c) => { const D = L.doors[L.doorAt[c]]; return !!D && (D.gr || D.sec && !D.open); };
+export function route(L, x0, z0, x1, z1) { const s = cellOf(L, x0, z0), g = cellOf(L, x1, z1); if (L.g[g] === SOLID || L.g[s] === SOLID) return null; return astar(L.N, s, g, (c, goal) => L.g[c] === SOLID || (L.blocked[c] && !goal) || barred(L, c) ? -1 : L.g[c] === DOOR ? 1.6 : 1); }
 
 // Poloviční vodorovný úhel, který obrazovka opravdu zabírá (při pohledu nahoru/dolů se do stran rozšíří).
 export const halfView = (aspect, fov, pitch) => { const v = Math.tan(fov * Math.PI / 360); return Math.atan2(v * aspect, Math.cos(pitch) - v * Math.abs(Math.sin(pitch))); };
