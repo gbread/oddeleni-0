@@ -6,7 +6,7 @@ Kooperativní hororová hra v prohlížeči (pro jednoho i libovolně velkou par
 - Úryvky hlasu, které příšery napodobují, zůstávají jen v paměti prohlížečů spoluhráčů a po odchodu z místnosti zmizí.
 
 ## Společné statistiky v menu
-Ukládají se do Firebase Realtime Database (bezplatný tarif Spark). Posílají se jen počty (spuštění, patra, chycení…), žádná jména, hlasy ani chat. Dokud je `DB` v `src/stats.js` prázdné, nic se neposílá a v menu se nic nezobrazí.
+Ukládají se do Firebase Realtime Database (bezplatný tarif Spark). Posílají se jen počty (spuštění, patra, chycení…), žádná jména, hlasy ani chat. Adresa je v `DB` v `src/stats.js`; když je prázdná, nic se neposílá a v menu se nic nezobrazí. Vlastní databázi založíš takhle:
 
 1. Na https://console.firebase.google.com založ projekt (Google Analytics nejsou potřeba, kartu nezadávej).
 2. Build → Realtime Database → Create Database, umístění `europe-west1`, režim „locked“.

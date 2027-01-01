@@ -1,6 +1,6 @@
 // Společné statistiky všech hráčů (Firebase Realtime Database přes REST). Posílají se jen počty, žádná jména ani hlasy.
 // Databáze dovolí jen zvyšovat počítadla o malé kousky (firebase/database.rules.json), takže je nejde smazat ani snížit.
-export const DB = '';
+export const DB = 'https://department0-88b10-default-rtdb.europe-west1.firebasedatabase.app';
 export const KEYS = { missing: 1, floors: 1, escaped: 1, caught: 20, rescued: 20, files: 20, metres: 20000, minutes: 180, cases: 1 }, KIND = ['listener', 'doll', 'crawler', 'moth', 'orderly', 'guest', 'shy', 'mirror', 'hush', 'thief', 'shade', 'tall', 'child', 'leech'];
 export const max = k => KEYS[k] || (k.startsWith('c_') && KIND.includes(k.slice(2)) ? 20 : 0);
 const PEND = 'oddeleni0-stat';
