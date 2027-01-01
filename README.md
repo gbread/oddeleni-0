@@ -1,16 +1,16 @@
-# Oddělení 0
-Kooperativní hororová hra v prohlížeči (pro jednoho i libovolně velkou partu). Hratelná verze je ve složce `docs/` (GitHub Pages: větev `main`, složka `/docs`).
+# Department 0
+A co-op horror game for the browser, for one player or a group of any size. The playable build is in `docs/` (GitHub Pages: branch `main`, folder `/docs`).
 
-- Zdrojový kód: `src/`, sestavení: `npm install && npm run build`, testy: `npm test`
-- Hráči se spojují napřímo přes WebRTC. Veřejný broker PeerJS se použije jen k nalezení místnosti podle kódu.
-- Úryvky hlasu, které příšery napodobují, zůstávají jen v paměti prohlížečů spoluhráčů a po odchodu z místnosti zmizí.
+- Source code: `src/`, build: `npm install && npm run build`, tests: `npm test`
+- Players connect directly to each other over WebRTC. The public PeerJS broker is only used to find a room by its code.
+- The voice snippets that monsters imitate stay in the memory of your teammates' browsers and disappear when you leave the room.
 
-## Společné statistiky v menu
-Ukládají se do Firebase Realtime Database (bezplatný tarif Spark). Posílají se jen počty (spuštění, patra, chycení…), žádná jména, hlasy ani chat. Adresa je v `DB` v `src/stats.js`; když je prázdná, nic se neposílá a v menu se nic nezobrazí. Vlastní databázi založíš takhle:
+## Shared statistics in the menu
+They are stored in Firebase Realtime Database (the free Spark plan). Only counts are sent (games started, floors, catches…), never names, voices or chat. The address is in `DB` in `src/stats.js`; if it is empty, nothing is sent and nothing is shown in the menu. To use your own database:
 
-1. Na https://console.firebase.google.com založ projekt (Google Analytics nejsou potřeba, kartu nezadávej).
-2. Build → Realtime Database → Create Database, umístění `europe-west1`, režim „locked“.
-3. Na záložce Rules nahraď obsah souborem `firebase/database.rules.json` a dej Publish.
-4. Adresu databáze (`https://….firebasedatabase.app`) vlož do `DB` v `src/stats.js` a hru znovu sestav.
+1. Create a project at https://console.firebase.google.com (you don't need Google Analytics, don't enter a card).
+2. Build → Realtime Database → Create Database, location `europe-west1`, "locked" mode.
+3. On the Rules tab, replace the contents with `firebase/database.rules.json` and press Publish.
+4. Put the database address (`https://….firebasedatabase.app`) into `DB` in `src/stats.js` and build the game again.
 
-Pravidla dovolí statistiky jen číst a počítadla jen po malých kouscích zvyšovat. Nejde je snížit, smazat ani zapsat nic jiného. Adresa je veřejná, takže je ale někdo může schválně nafukovat.
+The rules only allow reading the statistics and raising the counters in small steps. They can't be lowered or deleted, and nothing else can be written. The address is public, so someone could still inflate the numbers on purpose.

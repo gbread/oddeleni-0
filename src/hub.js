@@ -33,5 +33,5 @@ function join(p, r) {
 hub.open = () => { if (hub.on) return; hub.on = true; tries = 0; start(++run); };
 hub.close = () => { if (!hub.on) return; hub.on = false; run++; drop(); set('off', 0); };
 // vrátí důvod, proč zprávu nešlo poslat
-hub.say = (n, x) => { if (hub.state !== 'on') return 'Chat se teprve připojuje.'; const o = okMsg({ n, x, i: hub.me }); if (!o) return ''; if (!mine(now())) return 'Píšeš moc rychle, chvíli počkej.'; if (up) put(up, { n: o.n, x: o.x }); else { push(o); all({ m: o }); } return ''; };
+hub.say = (n, x) => { if (hub.state !== 'on') return 'The chat is still connecting.'; const o = okMsg({ n, x, i: hub.me }); if (!o) return ''; if (!mine(now())) return 'You’re typing too fast, wait a moment.'; if (up) put(up, { n: o.n, x: o.x }); else { push(o); all({ m: o }); } return ''; };
 hub.tick = () => { const t = now(), froze = t - (hub.tk || t) > 6000; hub.tk = t; if (up) { put(up, { p: 1 }); if (froze) last = t; if (t - last > 25000) again(run); } else for (const [c, q] of cons) { put(c, { p: 1 }); if (froze) q.t = t; if (t - q.t > 25000) c.close(); } };

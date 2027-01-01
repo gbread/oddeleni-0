@@ -1,7 +1,7 @@
 // Strašení mrtvých, vysílačky, mříž, tajná místnost, hnízdo Sběratele, prokletí, úspěchy a příčetnost.
 import { los, cellOf, ROOM, CORR } from './level.js'; import { ACH, CURSES } from './extra.js';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), one = a => a[Math.random() * a.length | 0], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-export const SYM = ['kruh', 'trojúhelník', 'kříž'], GHOST = 12, HOLD = 100, LOOT = { flare: ['světlice', 3], bottle: ['lahve', 3], spare: ['baterie', 3], med: ['lékárnička', 2], radio: ['vysílačka', 1] };
+export const SYM = ['circle', 'triangle', 'cross'], GHOST = 12, HOLD = 100, LOOT = { flare: ['flares', 3], bottle: ['bottles', 3], spare: ['batteries', 3], med: ['medkits', 2], radio: ['radio', 1] };
 // jsou ti dva na opačných stranách spuštěné mříže?
 export const split = (L, p, m) => L.doors.some(d => { if (!d.gr) return false; const ax = d.axis === 0, a = ax ? p.x - d.wx : p.z - d.wz, b = ax ? m.x - d.wx : m.z - d.wz, u = ax ? p.z - d.wz : p.x - d.wx, v = ax ? m.z - d.wz : m.x - d.wx; return a * b < 0 && Math.abs(a) < 2.5 && Math.abs(b) < 2.5 && Math.abs(u) < 1.3 && Math.abs(v) < 1.3; });
 // změna příčetnosti za sekundu
@@ -15,7 +15,7 @@ export function makePlus({ G, net, msg, audio, voice, SAVE, save, make, item, re
     const t = thief(); if (t) { P.nest = { x: t.x, z: t.z }; const o = item('nest'); o.position.set(t.x, 0, t.z); G.W.group.add(o); } else P.nest = null;
   };
   // ───── úspěchy
-  P.ach = k => { const a = ACH.find(a => a.k === k); if (!a || SAVE.ach.includes(k)) return; SAVE.ach = [...SAVE.ach, k]; SAVE.achs = SAVE.ach.length; save(); audio.play('ding'); msg(`Úspěch: ${a.n}`, 5); };
+  P.ach = k => { const a = ACH.find(a => a.k === k); if (!a || SAVE.ach.includes(k)) return; SAVE.ach = [...SAVE.ach, k]; SAVE.achs = SAVE.ach.length; save(); audio.play('ding'); msg(`Achievement: ${a.n}`, 5); };
   P.floorEnd = last => { const me = G.me; if (me.fell || me.out) return; if (G.floor > 1) { if (P.lit < 12) P.ach('dark'); if (!P.ran) P.ach('walk'); if (G.time < 240) P.ach('fast'); } if (me.curse) P.ach('curse'); if (last) { if (!P.hits && P.from === 1) P.ach('clean'); if (real()) P.ach('real'); } };
   P.judged = (hit, mine) => { SAVE.moleS = hit && mine ? (SAVE.moleS || 0) + 1 : 0; save(); if (SAVE.moleS > 1) P.ach('mole'); };
   P.bonus = () => 150 * [...P.active.keys()].filter(i => { const p = G.players.get(i); return p?.st === 'ok' && inLift(p); }).length;
@@ -48,21 +48,21 @@ export function makePlus({ G, net, msg, audio, voice, SAVE, save, make, item, re
   P.apply = e => {
     const L = G.L, me = G.me; if (!L) return;
     if (e.k === 'wall') { const d = L.doors[n(e.d)]; if (!d?.sec) return; d.open = true; audio.play('crash', { x: d.wx, y: 1, z: d.wz }, 1.6); audio.play('stone', { x: d.wx, y: .4, z: d.wz }, 1.2); if (me.st === 'ok' && Math.hypot(d.wx - me.x, d.wz - me.z) < 9) { P.ach('secret'); } }
-    if (e.k === 'steal') { const m = G.mon[n(e.i)], p = G.players.get(e.id); if (!p) return; audio.play('rummage', p.me ? null : p, 1.6); if (m) audio.play('thief', m, 1, 2); if (p.me) { const c = Object.keys(LOOT).filter(k => +me[k] > 0); if (!c.length) return; const it = one(c), k = it === 'radio' ? 1 : Math.min(2, me[it]); it === 'radio' ? me.radio = false : me[it] -= k; msg(`Sběratel ti vzal: ${LOOT[it][0]}${k > 1 ? ' 2×' : ''}. Odnesl to do hnízda.`, 5); G.fear = Math.max(G.fear, .7); net.act({ a: 'plus', k: 'stash', it, n: k }); } }
+    if (e.k === 'steal') { const m = G.mon[n(e.i)], p = G.players.get(e.id); if (!p) return; audio.play('rummage', p.me ? null : p, 1.6); if (m) audio.play('thief', m, 1, 2); if (p.me) { const c = Object.keys(LOOT).filter(k => +me[k] > 0); if (!c.length) return; const it = one(c), k = it === 'radio' ? 1 : Math.min(2, me[it]); it === 'radio' ? me.radio = false : me[it] -= k; msg(`The Collector took: ${LOOT[it][0]}${k > 1 ? ' 2×' : ''}. It’s in the nest now.`, 5); G.fear = Math.max(G.fear, .7); net.act({ a: 'plus', k: 'stash', it, n: k }); } }
     if (e.k === 'stash' && LOOT[e.it]) P.stash[e.it] = (P.stash[e.it] || 0) + (e.n | 0);
-    if (e.k === 'loot') { if (e.by === net.id) { const s = list(); for (const k in P.stash) if (k === 'radio') { if (P.stash[k]) me.radio = true; } else me[k] += P.stash[k]; msg('Máš zpátky: ' + s + '.', 4); audio.play('pick'); P.ach('loot'); } P.stash = {}; }
-    if (e.k === 'gate') { const g = P.gate = { r: n(e.r), d: (e.d || []).filter(i => L.doors[i]), m: n(e.m), sym: [e.x[0] | 0, e.x[1] | 0], ok: [...(e.ok || [0, 0])], until: G.t + (+e.tm || HOLD) }; if (!L.doors[g.m]) { P.gate = null; return; } bars(g); G.fear = Math.max(G.fear, .7); msg(roomOf(me) === g.r ? 'Spadla mříž a zavřela tě uvnitř. Domluv se přes ni s někým venku.' : 'Spadla mříž a někoho uvěznila. Najdi ho a domluvte se přes mříž.', 6); }
+    if (e.k === 'loot') { if (e.by === net.id) { const s = list(); for (const k in P.stash) if (k === 'radio') { if (P.stash[k]) me.radio = true; } else me[k] += P.stash[k]; msg('You got back: ' + s + '.', 4); audio.play('pick'); P.ach('loot'); } P.stash = {}; }
+    if (e.k === 'gate') { const g = P.gate = { r: n(e.r), d: (e.d || []).filter(i => L.doors[i]), m: n(e.m), sym: [e.x[0] | 0, e.x[1] | 0], ok: [...(e.ok || [0, 0])], until: G.t + (+e.tm || HOLD) }; if (!L.doors[g.m]) { P.gate = null; return; } bars(g); G.fear = Math.max(G.fear, .7); msg(roomOf(me) === g.r ? 'A grate fell and locked you in. Work it out through the bars with someone outside.' : 'A grate fell and trapped someone. Find them and work it out through the bars.', 6); }
     const g = P.gate; if (!g) return;
     if (e.k === 'gok') { g.ok[e.s ? 1 : 0] = 1; audio.play('lever', { x: L.doors[g.m].wx, y: 1.2, z: L.doors[g.m].wz }, 1); }
-    if (e.k === 'gbad') { g.sym = [e.x[0] | 0, e.x[1] | 0]; g.ok = [0, 0]; audio.play('buzz', { x: L.doors[g.m].wx, y: 1.2, z: L.doors[g.m].wz }, 1.8); if (Math.hypot(L.doors[g.m].wx - me.x, L.doors[g.m].wz - me.z) < 5) msg('Špatná značka. Obě se změnily.', 3); }
-    if (e.k === 'gopen') { for (const i of g.d) { L.doors[i].gr = false; audio.play('rattle', { x: L.doors[i].wx, y: 1.5, z: L.doors[i].wz }, 1.3); } P.bars.forEach(o => o.removeFromParent()); P.bars = []; P.gate = null; msg('Mříž se zvedla.', 3); }
+    if (e.k === 'gbad') { g.sym = [e.x[0] | 0, e.x[1] | 0]; g.ok = [0, 0]; audio.play('buzz', { x: L.doors[g.m].wx, y: 1.2, z: L.doors[g.m].wz }, 1.8); if (Math.hypot(L.doors[g.m].wx - me.x, L.doors[g.m].wz - me.z) < 5) msg('Wrong symbol. Both have changed.', 3); }
+    if (e.k === 'gopen') { for (const i of g.d) { L.doors[i].gr = false; audio.play('rattle', { x: L.doors[i].wx, y: 1.5, z: L.doors[i].wz }, 1.3); } P.bars.forEach(o => o.removeFromParent()); P.bars = []; P.gate = null; msg('The grate is up.', 3); }
   };
   P.apply2 = e => { if (e.k === 'rad' && e.to === net.id && G.me.radio) { audio.play('static', null, 1.4); setTimeout(() => { if (G.mode === 'play' && !voice.mimic(e.who, null, true)) audio.play('mimclick', null, .7); }, 350); setTimeout(() => audio.play('static', null, 1), 1500); } };
   P.snap = () => ({ s: P.stash, g: P.gate && { k: 'gate', r: P.gate.r, d: P.gate.d, m: P.gate.m, x: P.gate.sym, ok: P.gate.ok, tm: P.gate.until - G.t } }); P.load = s => { for (const k in s?.s || {}) if (LOOT[k]) P.stash[k] = s.s[k] | 0; if (s?.g) P.apply(s.g); };
-  P.ghost = k => { const w = G.players.get(P.watch?.()?.id); if (!w || w.me) return; if (P.gw > G.t) { msg(`Další znamení za ${Math.ceil(P.gw - G.t)} s.`, 1.5); return; } P.gw = G.t + GHOST; net.act({ a: 'plus', k: 'ghost', g: ['lamp', 'door', 'knock'][k], w: w.id }); };
+  P.ghost = k => { const w = G.players.get(P.watch?.()?.id); if (!w || w.me) return; if (P.gw > G.t) { msg(`Next sign in ${Math.ceil(P.gw - G.t)} s.`, 1.5); return; } P.gw = G.t + GHOST; net.act({ a: 'plus', k: 'ghost', g: ['lamp', 'door', 'knock'][k], w: w.id }); };
   P.options = c => {
-    const L = G.L, me = G.me; if (P.nest && total()) c(P.nest.x, .25, P.nest.z, 2.3, `Vzít z hnízda: ${list()}`, .9, () => net.act({ a: 'plus', k: 'loot' }), 'loot', null, 'rummage');
-    const g = P.gate; if (g) { const d = L.doors[g.m], s = roomOf(me) === g.r ? 0 : 1; c(d.wx, 1.2, d.wz, 2.5, g.ok[s] ? `Hotovo. Druhá strana musí nastavit: ${SYM[g.sym[1 - s]]}` : `Druhé straně řekni: ${SYM[g.sym[1 - s]]}. Tvoje páka: ${SYM[P.sel]} (přepnout)`, g.ok[s] ? -1 : 0, () => { P.sel = (P.sel + 1) % 3; audio.play('click', null, 1.5); }, 'gate', g.ok[s] ? null : { txt: `Potvrdit ${SYM[P.sel]}`, hold: .7, fn: () => net.act({ a: 'plus', k: 'set', v: P.sel }) }); }
+    const L = G.L, me = G.me; if (P.nest && total()) c(P.nest.x, .25, P.nest.z, 2.3, `Take from the nest: ${list()}`, .9, () => net.act({ a: 'plus', k: 'loot' }), 'loot', null, 'rummage');
+    const g = P.gate; if (g) { const d = L.doors[g.m], s = roomOf(me) === g.r ? 0 : 1; c(d.wx, 1.2, d.wz, 2.5, g.ok[s] ? `Done. The other side has to set: ${SYM[g.sym[1 - s]]}` : `Tell the other side: ${SYM[g.sym[1 - s]]}. Your lever: ${SYM[P.sel]} (switch)`, g.ok[s] ? -1 : 0, () => { P.sel = (P.sel + 1) % 3; audio.play('click', null, 1.5); }, 'gate', g.ok[s] ? null : { txt: `Confirm ${SYM[P.sel]}`, hold: .7, fn: () => net.act({ a: 'plus', k: 'set', v: P.sel }) }); }
   };
   P.loot = m => ['flare', 'bottle', 'spare', 'med'].some(k => m[k] > 0) || !!m.radio;
   // ───── příčetnost: všechno jen u tebe
