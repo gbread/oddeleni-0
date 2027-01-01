@@ -1,0 +1,105 @@
+{
+ "rules": {
+  ".read": false,
+  ".write": false,
+  "stats": {
+   ".read": true,
+   "missing": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 1",
+    ".write": "newData.exists()"
+   },
+   "floors": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 1",
+    ".write": "newData.exists()"
+   },
+   "escaped": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 1",
+    ".write": "newData.exists()"
+   },
+   "caught": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "rescued": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "files": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "metres": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20000",
+    ".write": "newData.exists()"
+   },
+   "minutes": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 180",
+    ".write": "newData.exists()"
+   },
+   "cases": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 1",
+    ".write": "newData.exists()"
+   },
+   "c_listener": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_doll": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_crawler": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_moth": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_orderly": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_guest": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_shy": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_mirror": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_hush": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_thief": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_shade": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_tall": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_child": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "c_leech": {
+    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20",
+    ".write": "newData.exists()"
+   },
+   "$jine": {
+    ".write": false,
+    ".validate": false
+   }
+  }
+ }
+}

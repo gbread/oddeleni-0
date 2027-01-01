@@ -14,9 +14,9 @@ export function makeTasks({ G, net, toast, msg, solve }) {
     const L = G.L, me = G.me;
     for (const q of L.papers || []) if (T.known[q.i] === undefined) c(q.x, 1.5, q.z, 2, 'Zapsat si číslici', .5, () => { if (reader(q.i, live()) === String(me.id)) { T.known[q.i] = L.code[q.i]; audio.play('pick'); msg(`${ORD[q.i]} číslice je ${L.code[q.i]}.${G.solo ? '' : ' Řekni ji ostatním, vidíš ji jen ty.'}`, 5); } else { const p = [...G.players.values()].find(p => String(p.id) === reader(q.i, live())); audio.play('whisper', q, .8); msg(`Písmo se ti před očima rozmazává. Přečte ho jen ${p?.name || 'spoluhráč'}.`, 4.5); } }, 'z' + q.i);
     for (const n of L.nodes) if (n.type === 'code' && !n.done) c(n.x, 1.35, n.z, 2, 'Zadat kód', 0, () => T.open(), 'k' + n.i);
-    for (const h of L.heavy || []) if (!h.done) { const k = holders(h).length; if (k < 2) c(h.x, .35, h.z, 2.1, k ? 'Chytit z druhé strany' : 'Zvednout akumulátor' + (T.need(h) > 1 && me.role !== 'carry' ? ' (ve dvou)' : ''), 0, () => { me.hv = h.i; me.ct = false; audio.play('cloth', null, .8); }, 'h' + h.i); }
+    for (const h of L.heavy || []) if (!h.done) { const k = holders(h).length; if (k < 2) c(h.x, .35, h.z, 2.1, k ? 'Chytit z druhé strany' : (h.bonus ? 'Zvednout trezor' : 'Zvednout akumulátor') + (T.need(h) > 1 && me.role !== 'carry' ? ' (ve dvou)' : ''), 0, () => { me.hv = h.i; me.ct = false; audio.play('cloth', null, .8); }, 'h' + h.i); }
   };
-  T.busy = door => { const put = { txt: 'Položit akumulátor', hold: 0, fn: T.drop }; return door ? { txt: door.txt, hold: door.hold, fn: door.fn, snd: door.snd, key: door.key, alt: put } : { ...put, key: 'hd' }; };
+  T.busy = door => { const put = { txt: G.L.heavy?.[G.me.hv]?.bonus ? 'Položit trezor' : 'Položit akumulátor', hold: 0, fn: T.drop }; return door ? { txt: door.txt, hold: door.hold, fn: door.fn, snd: door.snd, key: door.key, alt: put } : { ...put, key: 'hd' }; };
   T.drop = () => { const m = G.me; if (!(m?.hv >= 0)) return; const h = G.L.heavy?.[m.hv]; m.hv = -1; if (h) audio.play('knock', { x: h.x, y: .2, z: h.z }, .5); };
   T.speed = () => { const h = G.me.hv >= 0 && G.L.heavy?.[G.me.hv]; return !h ? 1 : T.moving(h) ? (holders(h).length > 1 ? .72 : .5) : .45; };
   // nesoucí nemůže odejít dál než na délku paží

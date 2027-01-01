@@ -65,4 +65,5 @@ export const ACH = [
   { k: 'rescue', n: 'Záchranář', d: 'Zvedni v jedné hře tři raněné.' },
   { k: 'mole', n: 'Vyšetřovatel', d: 'Odhal zrádce dvakrát po sobě.' },
   { k: 'clean', n: 'Nedotčený', d: 'Vyjeď nahoru, aniž tě cokoli chytí.' },
+  { k: 'case', n: 'Případ uzavřen', d: 'Uhodni po hře, co se stalo s pacientem.' },
   { k: 'real', n: 'Skutečný život', d: 'Vyjeď nahoru v obtížnosti Real life.' }];
