@@ -81,12 +81,12 @@ export function buildWorld(L, mats) {
     const skirt = tk === 'stoka' || tk === 'krypta' || m === 'brick' ? null : m === 'paint' ? 'wood' : m === 'concrete' ? null : 'metal';
     wd.forEach((s, d) => { if (s !== SOLID) return; const [a, b, n] = q[d], ua = d % 2 ? a[0] : a[1], ub = d % 2 ? b[0] : b[1]; // u podél zdi; lícem dovnitř
       A.quad(m, [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], n, [u(ua, 0), u(ub, 0), u(ub, H), u(ua, H)], ev ? [.5, .5, .5] : lo);
-      const mx = (a[0] + b[0]) / 2 + n[0] * .012, mz = (a[1] + b[1]) / 2 + n[2] * .012, ry = d % 2 ? 0 : Math.PI / 2;
+      const mx = (a[0] + b[0]) / 2 + n[0] * .012, mz = (a[1] + b[1]) / 2 + n[2] * .012, ry = d % 2 ? 0 : Math.PI / 2, free = !(L.papers || []).some(p => Math.hypot(p.x - mx, p.z - mz) < .2); // přes číslici na zdi nesmí nic vést
       if (skirt && !ev) A.geo(skirt, box(C, .11, .024), M4(mx, .055, mz, 0, ry), [.45, .42, .4]);
       if (t === CORR && d < 2 && tk !== 'krypta') { A.geo('metal', cyl(.045, .045, C, 10, true), M4(mx + n[0] * .1, H - .16, mz + n[2] * .1, d % 2 ? 0 : Math.PI / 2, 0, d % 2 ? Math.PI / 2 : 0), [.9, .8, .7]); A.geo('steel', cyl(.022, .022, C, 8, true), M4(mx + n[0] * .06, H - .29, mz + n[2] * .06, d % 2 ? 0 : Math.PI / 2, 0, d % 2 ? Math.PI / 2 : 0), [.5, .4, .35]); if ((x + y) % 2) A.geo('steel', box(.03, .26, .16), M4(mx + n[0] * .06, H - .2, mz + n[2] * .06, 0, ry + Math.PI / 2)); }
       if (t === CORR && d < 2 && (tk === 'tovarna' || tk === 'stoka')) { const y0 = tk === 'stoka' ? .42 : 2.35, R0 = tk === 'stoka' ? .11 : .1; A.geo('metal', cyl(R0, R0, C, 14, true), M4(mx + n[0] * .12, y0, mz + n[2] * .12, d % 2 ? 0 : Math.PI / 2, 0, d % 2 ? Math.PI / 2 : 0), tk === 'stoka' ? [.5, .62, .5] : [.9, .55, .35]); if ((x * 3 + y) % 3 === 0) A.geo('metal', cyl(R0 + .035, R0 + .035, .05, 14), M4(mx + n[0] * .12, y0, mz + n[2] * .12, d % 2 ? 0 : Math.PI / 2, 0, d % 2 ? Math.PI / 2 : 0), [.5, .5, .45]); }
-      if (tk === 'tovarna' && !ev) A.geo('plain', box(C, .1, .01), M4(mx + n[0] * .016, 1.05, mz + n[2] * .016, 0, ry), [.5, .36, .03]);
-      if (tk === 'krypta' && !ev && (x + y) % 2 === 0) { A.geo('stone', box(.3, H, .16), M4(mx + n[0] * .07, H / 2, mz + n[2] * .07, 0, ry), [.75, .75, .78]); A.geo('stone', box(.4, .16, .2), M4(mx + n[0] * .09, 2.35, mz + n[2] * .09, 0, ry), [.9, .9, .92]); A.geo('stone', box(.4, .3, .2), M4(mx + n[0] * .09, .15, mz + n[2] * .09, 0, ry), [.8, .8, .82]); }
+      if (tk === 'tovarna' && !ev && free) A.geo('plain', box(C, .1, .01), M4(mx + n[0] * .016, 1.05, mz + n[2] * .016, 0, ry), [.5, .36, .03]);
+      if (tk === 'krypta' && !ev && free && (x + y) % 2 === 0) { A.geo('stone', box(.3, H, .16), M4(mx + n[0] * .07, H / 2, mz + n[2] * .07, 0, ry), [.75, .75, .78]); A.geo('stone', box(.4, .16, .2), M4(mx + n[0] * .09, 2.35, mz + n[2] * .09, 0, ry), [.9, .9, .92]); A.geo('stone', box(.4, .3, .2), M4(mx + n[0] * .09, .15, mz + n[2] * .09, 0, ry), [.8, .8, .82]); }
       if (tk === 'hospic' && t === CORR && (x * 7 + y * 3) % 5 === 0) A.geo('wood', box(C, .14, .035), M4(mx + n[0] * .02, .95, mz + n[2] * .02, 0, ry), [.8, .8, .8]);
     });
   }
