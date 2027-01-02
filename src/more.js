@@ -39,7 +39,7 @@ export function makeMore({ G, net, msg, audio, SAVE, save, item, inLift, events,
   // ───── hostitel
   const clear = (o, r) => [...G.players.values(), ...G.mon].every(p => D(p, o) > r) && [...G.players.values()].every(q => q.st === 'dead' || !glimpse(G.L, { x: q.x, z: q.z, yaw: q.yaw, va: (q.va || 1.1) + .3 }, o.x, o.z, 1.2));
   const free = (o, c) => clear(o, 3.6) && G.L.lamps.every(l => cellOf(G.L, l.x, l.z) !== c) && [...G.L.items.filter(i => !i.taken), ...G.L.nodes, ...(G.L.papers || []), ...(G.L.heavy || []), ...G.L.mov, ...G.L.spawns].every(q => D(q, o) > 1.7);
-  const BIG = { water: () => G.L.mod === 'flood' ? null : {}, fire: () => { const c = firePlan(G.L, ok()); return c && { c }; }, shift: () => { const c = shiftPlan(G.L, free); return c.length > 1 ? { c, on: 1 } : null; } };
+  const BIG = { water: () => G.L.mod === 'flood' ? null : {}, fire: () => { const c = firePlan(G.L, ok()); return c && { c }; }, shift: () => { if (G.L.theme !== 'krypta') return null; const c = shiftPlan(G.L, free); return c.length > 1 ? { c, on: 1 } : null; } };
   M.fireBig = k => { const e = BIG[k]?.(); if (!e) return false; send({ k, ...e }); if (k === 'shift') M.sh = { at: G.t + SHIFT, n: 2 }; return true; };
   M.host = dt => {
     if (!G.alarm && G.time > M.big && ok().length) { M.big = Infinity; if (!['water', 'fire', 'shift'].sort(() => Math.random() - .5).some(M.fireBig)) M.big = G.time + 15; }
